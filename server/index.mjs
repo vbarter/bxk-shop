@@ -121,7 +121,10 @@ export function createApi({
   // Browse-only launch: ordering is closed whenever no payment channel can actually collect money,
   // or when explicitly paused. Catalog, prices, help, guest lookup and agent applications stay available.
   const orderingOpen = (usdt.enabled || alipayCfg.enabled || simulatedPayments) && runtimeEnv.APP_ORDERING_PAUSED !== 'true'
-  const orderingNotice = String(runtimeEnv.APP_ORDERING_NOTICE || '支付通道即将开放，当前可浏览全部商品与实时报价。').trim().slice(0, 120)
+  const rawOrderingNotice = runtimeEnv.APP_ORDERING_NOTICE === undefined
+    ? '支付通道即将开放，当前可浏览全部商品与实时报价。'
+    : String(runtimeEnv.APP_ORDERING_NOTICE || '')
+  const orderingNotice = ['off', 'none'].includes(rawOrderingNotice.trim().toLowerCase()) ? '' : rawOrderingNotice.trim().slice(0, 120)
   const assertOrderingOpen = () => {
     if (!orderingOpen) throw Object.assign(new Error(orderingNotice || '本站暂未开放下单'), { status: 503, code: 'ORDERING_CLOSED' })
   }

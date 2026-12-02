@@ -272,7 +272,11 @@ defineExpose({ openContact })
       :url="session.cnyChannel.shopUrl"
       :title="`${session.cnyChannel.label || '支付宝 / 微信支付'}扫码下单`"
     />
-    <div v-if="session.ready && !session.orderingOpen" class="ordering-banner" role="status">
+    <div
+      v-if="session.ready && !session.orderingOpen && ((!activeSlug && session.cnyChannel?.enabled) || session.orderingNotice)"
+      class="ordering-banner"
+      role="status"
+    >
       <span class="ordering-dot" :class="{ 'is-positive': !activeSlug && session.cnyChannel?.enabled }" />
       <template v-if="!activeSlug && session.cnyChannel?.enabled">
         <span>当前开放{{ session.cnyChannel.label || '支付宝 / 微信' }}扫码购买通道，可在商品详情页点击扫码付款。</span>
@@ -280,7 +284,7 @@ defineExpose({ openContact })
           <QrCode :size="12" />弹出扫码二维码
         </button>
       </template>
-      <span v-else>{{ session.orderingNotice || '支付通道即将开放，当前可浏览全部商品与实时报价。' }}</span>
+      <span v-else>{{ session.orderingNotice }}</span>
     </div>
     <div v-if="error" class="app-container" style="padding-bottom: 0">
       <p class="app-error" role="alert">{{ error }}</p>
