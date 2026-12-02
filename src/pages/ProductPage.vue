@@ -292,7 +292,7 @@ function selectOption(opt: GroupOption) {
   const basePath = `${shopSlug.value ? '/s/' + encodeURIComponent(shopSlug.value) : ''}/products/${encodeURIComponent(opt.product.id)}`
   window.history.replaceState(window.history.state, '', `${basePath}?package=${encodeURIComponent(opt.pack.id)}`)
   applySeoMeta({
-    title: `${opt.product.name} · ${shop.value ? shop.value.name : 'XBuding 官方代充'}`,
+    title: `${opt.product.name} · ${shop.value ? shop.value.name : '巴小卡AI小店 官方代充'}`,
     description: `${opt.product.name}（${opt.label}${opt.pack.price != null ? ` ¥${money(opt.pack.price)}` : ''}）：${opt.product.subtitle || '官方正规免密直充 / 自动发卡密，全程零密码接触。'}`,
     canonicalPath: basePath,
     ogType: 'product',
@@ -327,7 +327,7 @@ async function load() {
     contact.value = adminPreview.value || session.user?.guest ? '' : session.user?.email || ''
     const basePath = `${shopSlug.value ? '/s/' + encodeURIComponent(shopSlug.value) : ''}/products/${encodeURIComponent(product.value.id)}`
     applySeoMeta({
-      title: `${product.value.name} · ${shop.value ? shop.value.name : 'XBuding 官方代充'}`,
+      title: `${product.value.name} · ${shop.value ? shop.value.name : '巴小卡AI小店 官方代充'}`,
       description: `${product.value.name}${pack.value?.price != null ? `（低至 ¥${money(pack.value.price)}）` : ''}：${product.value.subtitle || '官方正规免密直充 / 自动发卡密，支持 USDT / 支付宝 / 微信支付。'}`,
       canonicalPath: basePath,
       ogType: 'product',

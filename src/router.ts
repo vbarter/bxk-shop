@@ -16,7 +16,7 @@ export const router = createRouter({
       component: HomePage,
       meta: {
         title: 'ChatGPT Plus / Claude Pro / Gemini / Grok 官方正规代充商城',
-        description: 'XBuding AI 订阅代充商城：支持 ChatGPT Plus / Pro、Claude Pro / Max、Google Gemini、SuperGrok 官方正规免密直充与 CDK 自助秒充，支持 USDT / USDC / 支付宝 / 微信扫码，免注册随时查单。',
+        description: '巴小卡AI小店 AI 订阅代充商城：支持 ChatGPT Plus / Pro、Claude Pro / Max、Google Gemini、SuperGrok 官方正规免密直充与 CDK 自助秒充，支持 USDT / USDC / 支付宝 / 微信扫码，免注册随时查单。',
       },
     },
     {
@@ -34,7 +34,7 @@ export const router = createRouter({
       component: () => import('./pages/OrdersPage.vue'),
       meta: {
         title: '免登录订单查询',
-        description: '使用下单联系邮箱与独立查单密码随时查询 XBuding 订单进度、提取 CDK 兑换码与发起售后支持。',
+        description: '使用下单联系邮箱与独立查单密码随时查询 巴小卡AI小店 订单进度、提取 CDK 兑换码与发起售后支持。',
         noindex: true,
       },
     },
@@ -53,7 +53,7 @@ export const router = createRouter({
       component: () => import('./pages/AgentPage.vue'),
       meta: {
         title: 'AI 订阅一级代理与供货价目表',
-        description: '公开透明查看 XBuding 全站 ChatGPT Plus / Pro、Claude、Gemini、SuperGrok 一级代理供货底价，5 USDT 自动秒开一级代理并免费开设独立分店。',
+        description: '公开透明查看 巴小卡AI小店 全站 ChatGPT Plus / Pro、Claude、Gemini、SuperGrok 一级代理供货底价，5 USDT 自动秒开一级代理并免费开设独立分店。',
       },
     },
     {
@@ -108,7 +108,7 @@ export const router = createRouter({
       component: () => import('./pages/HelpPage.vue'),
       meta: {
         title: 'AI 会员充值教程与售后说明',
-        description: 'XBuding 官方代充图文指南：ChatGPT Session 免密获取与 CDK 自助秒充教程、Claude 专属充值步骤、USDT / 支付宝 / 微信付款说明及质保退换规则。',
+        description: '巴小卡AI小店 官方代充图文指南：ChatGPT Session 免密获取与 CDK 自助秒充教程、Claude 专属充值步骤、USDT / 支付宝 / 微信付款说明及质保退换规则。',
       },
     },
     {
@@ -117,7 +117,7 @@ export const router = createRouter({
       props: { doc: 'terms' },
       meta: {
         title: '服务条款',
-        description: 'XBuding 数字订阅代充服务条款、交付标准与用户权益保障说明。',
+        description: '巴小卡AI小店 数字订阅代充服务条款、交付标准与用户权益保障说明。',
       },
     },
     {
@@ -126,7 +126,7 @@ export const router = createRouter({
       props: { doc: 'privacy' },
       meta: {
         title: '隐私政策',
-        description: 'XBuding 零密码接触原则、充值资料 AES-GCM 加密留档与用户隐私保护政策。',
+        description: '巴小卡AI小店 零密码接触原则、充值资料 AES-GCM 加密留档与用户隐私保护政策。',
       },
     },
     {

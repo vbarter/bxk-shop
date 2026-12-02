@@ -45,7 +45,7 @@ export function notifierConfig(env = {}) {
   }
 }
 
-export function createNotifier(env = {}, { fetchImpl = fetch, now = Date.now, siteName = 'XBuding', origin = '' } = {}) {
+export function createNotifier(env = {}, { fetchImpl = fetch, now = Date.now, siteName = '巴小卡AI小店', origin = '' } = {}) {
   const cfg = notifierConfig(env)
   const lastSent = new Map()
   let lastError = null

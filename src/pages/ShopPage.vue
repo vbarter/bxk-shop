@@ -173,7 +173,7 @@ async function load() {
       showManagePanel.value = true
     }
     applySeoMeta({
-      title: `${res.shop.name} · XBuding 认证分店`,
+      title: `${res.shop.name} · 巴小卡AI小店 认证分店`,
       description: res.shop.description || `${res.shop.name} 精选 AI 订阅代充与自动发卡商城`,
       canonicalPath: `/s/${encodeURIComponent(res.shop.slug)}`,
     })

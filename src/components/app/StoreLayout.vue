@@ -139,13 +139,13 @@ defineExpose({ openContact })
           <BrandMark v-else :size="32" />
           <span class="brand-wordmark">
             <b>{{ activeShop?.name || activeSlug }}</b>
-            <small>XBuding 认证分店</small>
+            <small>巴小卡AI小店 认证分店</small>
           </span>
         </RouterLink>
-        <RouterLink v-else to="/" class="brand-link" aria-label="XBuding 首页">
+        <RouterLink v-else to="/" class="brand-link" aria-label="巴小卡AI小店 首页">
           <BrandMark :size="34" />
           <span class="brand-wordmark">
-            <span><b>X</b>Buding</span>
+            <span><b>巴小卡</b>AI小店</span>
             <small>AI 订阅代充</small>
           </span>
         </RouterLink>
@@ -298,7 +298,7 @@ defineExpose({ openContact })
             <BrandMark v-else :size="24" />
             <span class="brand-wordmark" style="font-size: 15px">
               <span v-if="activeShop || activeSlug"><b>{{ activeShop?.name || activeSlug }}</b></span>
-              <span v-else><b>X</b>Buding</span>
+              <span v-else><b>巴小卡</b>AI小店</span>
             </span>
           </RouterLink>
           <span class="site-footer-copy">{{ activeShop ? (activeShop.support || '官方渠道直连 · 零密码接触 · 自动派单交付') : '官方渠道直连 · 零密码接触 · 进度透明留档' }}</span>
@@ -312,7 +312,7 @@ defineExpose({ openContact })
           <RouterLink :to="termsPath">服务条款</RouterLink>
           <RouterLink :to="privacyPath">隐私政策</RouterLink>
         </div>
-        <div class="site-footer-copy tabular">© {{ new Date().getFullYear() }} {{ activeShop?.name || activeSlug || 'XBuding' }}</div>
+        <div class="site-footer-copy tabular">© {{ new Date().getFullYear() }} {{ activeShop?.name || activeSlug || '巴小卡AI小店' }}</div>
       </div>
     </footer>
   </div>

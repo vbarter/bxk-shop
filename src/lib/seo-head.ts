@@ -7,7 +7,7 @@ export interface ClientSeoMeta {
 }
 
 const DEFAULT_DESC =
-  'XBuding AI 订阅代充商城：支持 ChatGPT Plus / Pro、Claude Pro / Max、Google Gemini、SuperGrok 官方正规免密直充与 CDK 自助秒充，支持 USDT / USDC / 支付宝 / 微信扫码，免注册随时查单。'
+  '巴小卡AI小店 AI 订阅代充商城：支持 ChatGPT Plus / Pro、Claude Pro / Max、Google Gemini、SuperGrok 官方正规免密直充与 CDK 自助秒充，支持 USDT / USDC / 支付宝 / 微信扫码，免注册随时查单。'
 
 function setMetaAttr(selector: string, attrName: 'name' | 'property', attrVal: string, content: string) {
   if (typeof document === 'undefined') return
@@ -33,7 +33,7 @@ function setCanonical(href: string) {
 
 export function applySeoMeta(input: ClientSeoMeta) {
   if (typeof document === 'undefined') return
-  const fullTitle = input.title.includes('XBuding') ? input.title : `${input.title} · XBuding`
+  const fullTitle = input.title.includes('巴小卡AI小店') ? input.title : `${input.title} · 巴小卡AI小店`
   const desc = (input.description || DEFAULT_DESC).trim().slice(0, 220)
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://www.bxkaishop.com'
   const cleanPath = (input.canonicalPath || (typeof window !== 'undefined' ? window.location.pathname : '/')).split('?')[0] || '/'

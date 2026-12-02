@@ -1,11 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" fill="none">
   <defs>
-    <linearGradient id="xb-pine" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+    <linearGradient id="bxk-pine" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#1c6650"/>
-      <stop offset="100%" stop-color="#124234"/>
+      <stop offset="100%" stop-color="#113e31"/>
     </linearGradient>
   </defs>
-  <rect width="36" height="36" rx="9" fill="url(#xb-pine)"/>
-  <path d="M11.5 11.5L24.5 24.5M24.5 11.5L11.5 24.5" stroke="#f8fafc" stroke-width="3.2" stroke-linecap="round"/>
-  <circle cx="25.5" cy="10.5" r="2.4" fill="#f3c16b"/>
+  <rect width="36" height="36" rx="9" fill="url(#bxk-pine)"/>
+  <rect x="7.5" y="10.5" width="21" height="15" rx="3.4" stroke="#f8fafc" stroke-width="2.15"/>
+  <rect x="11" y="15.2" width="5.2" height="3.8" rx="1.1" fill="#f8fafc" fill-opacity="0.92"/>
+  <path d="M11 21.8h7.5" stroke="#f8fafc" stroke-width="1.8" stroke-linecap="round" stroke-opacity="0.72"/>
+  <path d="M25.6 7.4l.82 2.28 2.28.82-2.28.82-.82 2.28-.82-2.28-2.28-.82 2.28-.82.82-2.28z" fill="#f3c16b"/>
 </svg>

@@ -325,6 +325,9 @@ export function createApi({
     shops.assertPayable(id)
     db.prepare('INSERT INTO payments VALUES (?,?,?,?,?)').run(randomUUID(), id, row.amount, channel, nowStamp())
     db.prepare("UPDATE orders SET status='active',payment='paid',fulfillment='queued' WHERE id=?").run(id)
+    if (snap.productId && snap.packageId) {
+      catalogSync.decrementManualStock(snap.productId, snap.packageId, snap.quantity || 1)
+    }
     shops.accrue(id, row.user_id)
     if (channel === 'simulator') {
       event(id, '测试付款已确认', '系统即将向供货端提交订单，处理结果会同步在本页。')
@@ -574,7 +577,10 @@ export function createApi({
         shippingInput: b.shipping,
       })
 
-      if (pack.stock < quantity) fail(409, `当前规格库存仅剩 ${pack.stock} ${rawProd.unitName || '份'}`)
+      const effectiveStock = rawProd.source === 'manual' && rawProd.fulfillmentMode === 'cdk'
+        ? Number(pack.cdkPoolAvailable ?? 0)
+        : Number(pack.stock ?? 0)
+      if (effectiveStock < quantity) fail(409, `当前规格库存仅剩 ${effectiveStock} ${rawProd.unitName || '份'}`)
       const inverted = (pack.price != null && pack.price < pack.dealerPriceCents) || (pack.agentPrice != null && pack.agentPrice < pack.dealerPriceCents)
       if (inverted) fail(409, '该规格供货价格正在校准，暂时停止下单')
 
@@ -918,7 +924,7 @@ export function createApi({
           fixedUsdtMicro: agentFeeMicro,
           feeUsdt: agentFeeUsdt,
           productId: 'agent-tier-1',
-          name: 'XBuding 一级代理资格开通',
+          name: '巴小卡AI小店 一级代理资格开通',
           logo: '/favicon.svg',
           packageId: 'pkg-agent-tier-1',
           skuKey: 'agent_tier_1',
@@ -1383,8 +1389,28 @@ export function createApi({
       if (adminOrder && method === 'GET') return serialize(getOrderRow(adminOrder[1], user), true)
 
       if (path === '/api/admin/products' && method === 'GET') return catalogSync.rawProducts()
+      if (path === '/api/admin/products' && method === 'POST') return catalogSync.createManualProduct(user, b)
+      const productDeleteMatch = /^\/api\/admin\/products\/([^/]+)\/delete$/.exec(path)
+      if (productDeleteMatch && method === 'POST') return catalogSync.deleteManualProduct(user, productDeleteMatch[1])
       const productMatch = /^\/api\/admin\/products\/([^/]+)$/.exec(path)
       if (productMatch && method === 'POST') return catalogSync.updateAdminProduct(user, productMatch[1], b)
+
+      if (path === '/api/admin/cdk-pool' && method === 'GET') {
+        const params = new URL(req.url, origin).searchParams
+        return catalogSync.listCdkPool({
+          productId: params.get('productId') || '',
+          skuKey: params.get('skuKey') || '',
+          status: params.get('status') || '',
+          limit: Number(params.get('limit') || 200),
+        })
+      }
+      if (path === '/api/admin/cdk-pool/import' && method === 'POST') {
+        return catalogSync.importCdkCodes(user, b)
+      }
+      const cdkDeleteMatch = /^\/api\/admin\/cdk-pool\/([^/]+)\/delete$/.exec(path)
+      if (cdkDeleteMatch && method === 'POST') {
+        return catalogSync.deleteCdkCode(user, cdkDeleteMatch[1])
+      }
 
       if (path === '/api/admin/agents' && method === 'GET') {
         return db.prepare("SELECT u.id,u.name,u.email,u.role,u.agent_status,a.reason,a.created_at FROM users u LEFT JOIN applications a ON a.user_id=u.id WHERE u.agent_status!='none'").all().map(a => {

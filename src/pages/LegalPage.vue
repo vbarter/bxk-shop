@@ -9,7 +9,7 @@ const props = defineProps<{ doc: 'terms' | 'privacy' }>()
 const route = useRoute()
 const shopSlug = computed(() => (typeof route.params.slug === 'string' ? route.params.slug : ''))
 const shopPrefix = computed(() => buildShopPrefix(shopSlug.value))
-const shopName = computed(() => (shopSlug.value ? shopCache.get(shopSlug.value)?.name || shopSlug.value : 'XBuding'))
+const shopName = computed(() => (shopSlug.value ? shopCache.get(shopSlug.value)?.name || shopSlug.value : '巴小卡AI小店'))
 const isTerms = computed(() => props.doc === 'terms')
 // Update this date whenever the text below changes.
 const effectiveDate = '2026-11-18'
@@ -41,7 +41,7 @@ const effectiveDate = '2026-11-18'
 
       <article v-if="isTerms" class="app-panel legal-body">
         <h2>1. 服务说明</h2>
-        <p>XBuding（以下简称“本站”）提供第三方数字订阅、会员与兑换码的代购代充服务。本站并非 OpenAI、Anthropic、X 等平台的官方销售渠道，商品名称与商标归各自权利人所有，仅用于说明服务对象。</p>
+        <p>巴小卡AI小店（以下简称“本站”）提供第三方数字订阅、会员与兑换码的代购代充服务。本站并非 OpenAI、Anthropic、X 等平台的官方销售渠道，商品名称与商标归各自权利人所有，仅用于说明服务对象。</p>
 
         <h2>2. 下单与付款</h2>
         <ul>

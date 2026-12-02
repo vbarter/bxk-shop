@@ -82,7 +82,7 @@ try {
     }
     await api('sendMessage', {
       chat_id: target,
-      text: '✅ [XBuding] Telegram 告警通道测试成功\n之后的付款、派单异常、余额不足、售后与每日经营日报都会发到这里。',
+      text: '✅ [巴小卡AI小店] Telegram 告警通道测试成功\n之后的付款、派单异常、余额不足、售后与每日经营日报都会发到这里。',
       disable_web_page_preview: true,
     })
     console.log(`\n✔ 测试消息已发送到 chat_id=${target}`)

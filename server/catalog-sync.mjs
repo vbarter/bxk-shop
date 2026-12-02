@@ -199,11 +199,52 @@ export function createCatalogSync(db, { admall, config, audit, now = Date.now } 
     return allowed
   }
 
+  function getCdkPoolMap() {
+    const rows = db.prepare(`
+      SELECT product_id, sku_key, status, COUNT(*) AS cnt
+      FROM local_cdk_pool
+      GROUP BY product_id, sku_key, status
+    `).all()
+    const map = new Map()
+    for (const r of rows) {
+      let entry = map.get(r.product_id)
+      if (!entry) {
+        entry = { bySku: new Map(), wildcard: { available: 0, used: 0 } }
+        map.set(r.product_id, entry)
+      }
+      if (r.sku_key === '*') {
+        if (r.status === 'available') entry.wildcard.available += r.cnt
+        else if (r.status === 'used') entry.wildcard.used += r.cnt
+      } else {
+        let skuEntry = entry.bySku.get(r.sku_key)
+        if (!skuEntry) {
+          skuEntry = { available: 0, used: 0 }
+          entry.bySku.set(r.sku_key, skuEntry)
+        }
+        if (r.status === 'available') skuEntry.available += r.cnt
+        else if (r.status === 'used') skuEntry.used += r.cnt
+      }
+    }
+    return map
+  }
+
   function rawProducts() {
+    const poolMap = getCdkPoolMap()
     return db
       .prepare('SELECT data FROM products')
       .all()
-      .map(r => JSON.parse(r.data))
+      .map(r => {
+        const p = JSON.parse(r.data)
+        p.source = p.source || 'synced'
+        p.fulfillmentMode = p.fulfillmentMode || (p.source === 'manual' ? 'manual' : 'upstream')
+        const pool = p.upstreamProductId ? poolMap.get(p.upstreamProductId) : null
+        for (const k of p.packages || []) {
+          const skuStat = pool?.bySku.get(k.skuKey)
+          k.cdkPoolAvailable = (skuStat?.available || 0) + (pool?.wildcard.available || 0)
+          k.cdkPoolUsed = skuStat?.used || 0
+        }
+        return p
+      })
       .sort((a, b) => {
         const oa = a.customDisplayOrder && Number.isFinite(a.displayOrder) ? Number(a.displayOrder) : null
         const ob = b.customDisplayOrder && Number.isFinite(b.displayOrder) ? Number(b.displayOrder) : null
@@ -383,7 +424,7 @@ export function createCatalogSync(db, { admall, config, audit, now = Date.now } 
 
       const cateMap = getCategoryMap()
       const allowedCates = allowedCategorySet(cateMap)
-      const existingByUpstream = new Map(rawProducts().filter(p => p.upstreamProductId).map(p => [p.upstreamProductId, p]))
+      const existingByUpstream = new Map(rawProducts().filter(p => p.upstreamProductId && p.source !== 'manual').map(p => [p.upstreamProductId, p]))
       const candidates = []
 
       for (let page = 1; page <= 25; page++) {
@@ -471,6 +512,7 @@ export function createCatalogSync(db, { admall, config, audit, now = Date.now } 
         if (allowedCates && ch.cate_id && !allowedCates.has(Number(ch.cate_id))) continue
         const row = db.prepare('SELECT data FROM products WHERE upstream_product_id=?').get(ch.product_id)
         const existing = row ? JSON.parse(row.data) : null
+        if (existing?.source === 'manual') continue
         if (ch.status === 'on_sale' && (!existing || ch.spec_version > (existing.specVersion || 0))) {
           try {
             const detail = await admall.getProductDetail(ch.product_id)
@@ -515,7 +557,7 @@ export function createCatalogSync(db, { admall, config, audit, now = Date.now } 
   }
 
   async function refreshOffers({ actor = null, productIds = null } = {}) {
-    const all = rawProducts().filter(p => p.upstreamProductId)
+    const all = rawProducts().filter(p => p.upstreamProductId && p.source !== 'manual')
     const ids = productIds?.length ? productIds : all.map(p => p.upstreamProductId)
     if (!ids.length) return { refreshed: 0 }
     let refreshed = 0
@@ -561,10 +603,16 @@ export function createCatalogSync(db, { admall, config, audit, now = Date.now } 
     const cate = getCategoryMap().get(p.cateId)
     const isAgent = user?.role === 'agent' && user?.agent_status === 'approved'
     const upstreamLive = p.upstreamStatus === 'on_sale'
+    const isManualCdk = p.source === 'manual' && p.fulfillmentMode === 'cdk'
+    const needBuyerInfo = p.source === 'manual'
+      ? !!(p.needBuyerInfo && Array.isArray(p.buyerInfoConfig) && p.buyerInfoConfig.length)
+      : !!cate?.needBuyerInfo
+    const buyerInfoConfig = p.source === 'manual' ? (p.buyerInfoConfig || []) : (cate?.buyerInfoConfig || [])
     const packages = (p.packages || []).map(k => {
       const inverted = (k.price != null && k.price < k.dealerPriceCents) || (k.agentPrice != null && k.agentPrice < k.dealerPriceCents)
       const effectivePrice = isAgent ? k.agentPrice : k.price
-      const exposedStock = upstreamLive ? k.stock : 0
+      const rawStock = isManualCdk ? (k.cdkPoolAvailable ?? 0) : k.stock
+      const exposedStock = upstreamLive ? rawStock : 0
       const canBuy =
         p.active &&
         !p.listingOnly &&
@@ -596,6 +644,8 @@ export function createCatalogSync(db, { admall, config, audit, now = Date.now } 
 
     return {
       id: p.id,
+      source: p.source || 'synced',
+      fulfillmentMode: p.fulfillmentMode || (p.source === 'manual' ? 'manual' : 'upstream'),
       upstreamProductId: p.upstreamProductId,
       cateId: p.cateId,
       category: cate?.name || p.category,
@@ -615,8 +665,8 @@ export function createCatalogSync(db, { admall, config, audit, now = Date.now } 
       onceMaxCount: p.onceMaxCount || 0,
       payLimit: p.payLimit || 0,
       refundSwitch: p.refundSwitch || 0,
-      needBuyerInfo: !!cate?.needBuyerInfo,
-      buyerInfoConfig: cate?.buyerInfoConfig || [],
+      needBuyerInfo,
+      buyerInfoConfig,
       salesPolicy: p.salesPolicy,
       ...(p.externalShopUrl ? { externalShopUrl: p.externalShopUrl } : {}),
       ...(Number.isSafeInteger(p.externalShopPrice) && p.externalShopPrice > 0
@@ -654,13 +704,228 @@ export function createCatalogSync(db, { admall, config, audit, now = Date.now } 
     }
   }
 
+  function ensureLocalCategory(rawName) {
+    const clean = String(rawName || '').trim().slice(0, 60)
+    if (!clean) fail(400, '请填写或选择商品分类')
+    const existing = db.prepare('SELECT cate_id, cate_name FROM admall_categories WHERE LOWER(TRIM(cate_name)) = LOWER(?) LIMIT 1').get(clean)
+    if (existing) return { cateId: existing.cate_id, name: existing.cate_name }
+    const maxRow = db.prepare('SELECT MAX(cate_id) AS m FROM admall_categories').get()
+    const nextId = Math.max(900000, Number(maxRow?.m || 0)) + 1
+    db.prepare(`
+      INSERT INTO admall_categories(cate_id,cate_name,pid,level,pic,sort,is_show,need_buyer_info,buyer_info_config,updated_at,synced_at)
+      VALUES (?,?,0,0,'',10,1,0,'[]',?,?)
+    `).run(nextId, clean, Math.floor(now() / 1000), new Date(now()).toISOString())
+    return { cateId: nextId, name: clean }
+  }
+
+  function normalizeManualLogo(raw, provider) {
+    const s = String(raw || '').trim()
+    if (!s) return defaultLogo(provider)
+    if (/^\/brands\/[a-z0-9._/-]+\.(svg|png|webp|jpg|jpeg)$/i.test(s) && !s.includes('..')) return s
+    try {
+      const u = new URL(s)
+      if (u.protocol === 'https:' && !u.username && !u.password && u.hostname.includes('.')) return u.toString().slice(0, 500)
+    } catch {}
+    fail(400, '商品图标请选用内置品牌图标或填写完整 HTTPS 图片链接')
+  }
+
+  function normalizeBuyerInfoConfig(rawList) {
+    if (!Array.isArray(rawList)) return []
+    if (rawList.length > 10) fail(400, '充值资料字段最多配置 10 项')
+    const usedKeys = new Set()
+    const out = []
+    for (let i = 0; i < rawList.length; i++) {
+      const item = rawList[i]
+      if (!item || typeof item !== 'object') continue
+      const fieldName = String(item.field_name || item.label || '').trim().slice(0, 40)
+      if (!fieldName) continue
+      let fieldKey = String(item.field_key || '')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_]+/g, '_')
+        .replace(/^_+|_+$/g, '')
+        .slice(0, 32)
+      if (!fieldKey || usedKeys.has(fieldKey)) fieldKey = `field_${i + 1}`
+      while (usedKeys.has(fieldKey)) fieldKey = `${fieldKey}_${usedKeys.size + 1}`
+      usedKeys.add(fieldKey)
+      const rawType = String(item.field_type || 'text').trim().toLowerCase()
+      const fieldType = ['text', 'email', 'number', 'link'].includes(rawType) ? rawType : 'text'
+      out.push({
+        field_key: fieldKey,
+        field_name: fieldName,
+        field_type: fieldType,
+        required: item.required === false || Number(item.required) === 0 ? 0 : 1,
+        placeholder: String(item.placeholder || '').trim().slice(0, 120),
+        sort: rawList.length - i,
+      })
+    }
+    return out
+  }
+
+  function normalizeManualPackages(rawPackages, numId, logo, existingPackages = []) {
+    if (!Array.isArray(rawPackages) || !rawPackages.length || rawPackages.length > 30) {
+      fail(400, '请至少配置 1 个商品规格（最多 30 个）')
+    }
+    const existingById = new Map(existingPackages.map(k => [k.id, k]))
+    let maxValId = existingPackages.reduce((m, k) => Math.max(m, Number(k.valueId || 0)), numId * 100)
+    const usedSkuKeys = new Set()
+    const out = []
+
+    for (let i = 0; i < rawPackages.length; i++) {
+      const u = rawPackages[i]
+      if (!u || typeof u !== 'object') fail(400, '规格项格式不正确')
+      const name = String(u.name || '').trim().slice(0, 80)
+      if (!name) fail(400, `第 ${i + 1} 个规格名称不能为空`)
+      const prev = u.id ? existingById.get(String(u.id)) : null
+
+      const rawCost = u.dealerPriceCents === null || u.dealerPriceCents === undefined || u.dealerPriceCents === '' ? 0 : Number(u.dealerPriceCents)
+      if (!Number.isSafeInteger(rawCost) || rawCost < 0 || rawCost > 100000000) {
+        fail(400, `${name} 的成本价须为不小于 0 的人民币分`)
+      }
+      const price = u.price === null || u.price === undefined || u.price === '' ? null : Number(u.price)
+      const agentPrice = u.agentPrice === null || u.agentPrice === undefined || u.agentPrice === '' ? null : Number(u.agentPrice)
+      for (const [val, label] of [[price, '零售价'], [agentPrice, '代理供货价']]) {
+        if (val !== null && (!Number.isSafeInteger(val) || val < 1 || val > 100000000)) {
+          fail(400, `${name} 的${label}须为有效人民币分，或留空待定`)
+        }
+        if (val !== null && val < rawCost) {
+          fail(400, `${name} 的${label}不能低于成本价 ¥${(rawCost / 100).toFixed(2)}`)
+        }
+      }
+      if (price !== null && agentPrice !== null && agentPrice > price) {
+        fail(400, `${name} 的代理供货价不能高于零售价`)
+      }
+
+      const rawStock = u.stock === null || u.stock === undefined || u.stock === '' ? 0 : Number(u.stock)
+      if (!Number.isSafeInteger(rawStock) || rawStock < 0 || rawStock > 999999) {
+        fail(400, `${name} 的库存须为 0–999999 的整数`)
+      }
+
+      const valueId = prev?.valueId || ++maxValId
+      const id = prev?.id || `sku-${numId}-${valueId}`
+      let skuKey = prev?.skuKey || (rawPackages.length === 1 && name === '默认规格' ? 'default' : `规格:${name}`)
+      if (usedSkuKeys.has(skuKey)) skuKey = `规格:${name}#${i + 1}`
+      usedSkuKeys.add(skuKey)
+
+      const skuShopUrl = u.externalShopUrl !== undefined ? normalizeExternalShopUrl(u.externalShopUrl, `${name} 的 1688 链接`) : ''
+      const skuShopPrice = u.externalShopPrice !== undefined ? normalizeExternalShopPrice(u.externalShopPrice, `${name} 的 1688 同步售价`) : null
+
+      out.push({
+        id,
+        valueId,
+        skuKey,
+        name,
+        image: prev?.image || logo,
+        dealerPriceCents: rawCost,
+        upstreamDealerPrice: (rawCost / 100).toFixed(2),
+        price,
+        agentPrice,
+        stock: rawStock,
+        duration: String(u.duration || '标准规格').trim().slice(0, 120) || '标准规格',
+        region: String(u.region || '全球通用').trim().slice(0, 120) || '全球通用',
+        ...(skuShopUrl ? { externalShopUrl: skuShopUrl } : {}),
+        ...(skuShopPrice !== null ? { externalShopPrice: skuShopPrice } : {}),
+      })
+    }
+    return out
+  }
+
+  function createManualProduct(user, body = {}) {
+    return transaction(db, () => {
+      const name = String(body.name || '').trim().slice(0, 120)
+      if (!name) fail(400, '请填写商品名称')
+      const cate = ensureLocalCategory(body.category || 'AI 订阅服务')
+      const provider = String(body.provider || '').trim().slice(0, 60) || inferProvider(name, cate.name)
+      const logo = normalizeManualLogo(body.logo, provider)
+      const fulfillmentMode = body.fulfillmentMode === 'cdk' ? 'cdk' : 'manual'
+      const subtitle = String(body.subtitle || '').trim().slice(0, 200)
+      const description = String(body.description || '').trim().slice(0, 5000)
+      const unitName = String(body.unitName || '份').trim().slice(0, 16) || '份'
+      const onceMinCount = Number(body.onceMinCount ?? 1)
+      const onceMaxCount = Number(body.onceMaxCount ?? 5)
+      if (!Number.isInteger(onceMinCount) || onceMinCount < 1 || onceMinCount > 99) fail(400, '最低起购数量须为 1–99 的整数')
+      if (!Number.isInteger(onceMaxCount) || onceMaxCount < 0 || onceMaxCount > 99) fail(400, '单次限购数量须为 0–99 的整数（0 表示不限）')
+      if (onceMaxCount > 0 && onceMaxCount < onceMinCount) fail(400, '单次限购数量不能小于最低起购数量')
+
+      const maxRow = db.prepare('SELECT MAX(upstream_product_id) AS m FROM products').get()
+      const numId = Math.max(900000, Number(maxRow?.m || 0)) + 1
+      const id = `m-${numId}`
+      const packages = normalizeManualPackages(body.packages, numId, logo)
+      const buyerInfoConfig = normalizeBuyerInfoConfig(body.buyerInfoConfig)
+      const needBuyerInfo = body.needBuyerInfo === true && buyerInfoConfig.length > 0
+
+      let displayOrder = undefined
+      let customDisplayOrder = false
+      if (body.displayOrder !== undefined && body.displayOrder !== null && body.displayOrder !== '') {
+        const ord = Number(body.displayOrder)
+        if (!Number.isInteger(ord) || ord < -9999 || ord > 99999) fail(400, '排序权重须为 -9999 到 99999 的整数')
+        displayOrder = ord
+        customDisplayOrder = true
+      }
+
+      const externalShopUrl = body.externalShopUrl !== undefined ? normalizeExternalShopUrl(body.externalShopUrl, '商品 1688 专属链接') : ''
+      const externalShopPrice = body.externalShopPrice !== undefined ? normalizeExternalShopPrice(body.externalShopPrice, '商品 1688 同步售价') : null
+
+      const policy = body.salesPolicy && typeof body.salesPolicy === 'object' ? body.salesPolicy : {}
+      const product = {
+        id,
+        source: 'manual',
+        fulfillmentMode,
+        upstreamProductId: numId,
+        cateId: cate.cateId,
+        category: cate.name,
+        provider,
+        name,
+        customName: name,
+        subtitle: subtitle || (fulfillmentMode === 'cdk' ? '付款后自动发放兑换卡密，24 小时秒发。' : '正规渠道专人代充，支持订单页实时查看进度。'),
+        description,
+        logo,
+        type: fulfillmentMode === 'cdk' ? 2 : 1,
+        unitName,
+        specType: packages.length > 1 ? 1 : 0,
+        attr: packages.length > 1 ? [{ attr_name: '规格', attr_values: packages.map(k => k.name) }] : [],
+        active: body.active !== false,
+        listingOnly: body.listingOnly === true,
+        upstreamStatus: 'on_sale',
+        onceMinCount,
+        onceMaxCount,
+        payLimit: onceMaxCount > 0 ? 1 : 0,
+        refundSwitch: body.refundSwitch === 0 ? 0 : 1,
+        needBuyerInfo,
+        buyerInfoConfig,
+        ...(customDisplayOrder ? { displayOrder, customDisplayOrder: true } : {}),
+        ...(externalShopUrl ? { externalShopUrl } : {}),
+        ...(externalShopPrice !== null ? { externalShopPrice } : {}),
+        salesPolicy: {
+          confirmed: policy.confirmed !== false,
+          accountRequirements: String(policy.accountRequirements || '').trim().slice(0, 600),
+          warrantySummary: String(policy.warrantySummary || '交付失败全额原路退回。').trim().slice(0, 600),
+          deliverySla: String(policy.deliverySla || (fulfillmentMode === 'cdk' ? '付款确认后自动秒发卡密。' : '付款确认后 1–15 分钟内人工处理。')).trim().slice(0, 300),
+        },
+        packages,
+        createdAt: new Date(now()).toISOString(),
+        updatedAt: Math.floor(now() / 1000),
+      }
+
+      db.prepare('INSERT INTO products(id,upstream_product_id,data) VALUES (?,?,?)').run(id, numId, JSON.stringify(product))
+      checkInversionAlerts()
+      audit?.(user, 'product.create', id, JSON.stringify({ name, category: cate.name, fulfillmentMode, skus: packages.length }))
+      return rawProducts().find(x => x.id === id) || product
+    })
+  }
+
   function updateAdminProduct(user, productId, body) {
     return transaction(db, () => {
       const row = db.prepare('SELECT data FROM products WHERE id=?').get(productId)
       if (!row) fail(404, '商品不存在')
       const p = JSON.parse(row.data)
-      if (typeof body.active !== 'boolean' || typeof body.listingOnly !== 'boolean' || !Array.isArray(body.packages) || body.packages.length !== p.packages.length) {
+      const isManual = p.source === 'manual'
+
+      if (typeof body.active !== 'boolean' || typeof body.listingOnly !== 'boolean' || !Array.isArray(body.packages)) {
         fail(400, '商品配置格式不正确')
+      }
+      if (!isManual && body.packages.length !== p.packages.length) {
+        fail(400, '同步商品不支持增删规格，仅可调整定价与展示规则')
       }
       if (typeof body.name === 'string' && body.name.trim()) {
         p.name = body.name.trim().slice(0, 120)
@@ -675,38 +940,82 @@ export function createCatalogSync(db, { admall, config, audit, now = Date.now } 
         p.displayOrder = ord
         p.customDisplayOrder = true
       }
-      for (const k of p.packages) {
-        const u = body.packages.find(x => x.id === k.id)
-        if (!u) fail(400, '缺少规格项配置')
-        for (const [val, label] of [[u.price, '零售价'], [u.agentPrice, '代理供货价']]) {
-          if (val !== null && (!Number.isSafeInteger(val) || val < 1 || val > 100000000)) fail(400, `${label}须为有效人民币分，或留空待定`)
-          if (val !== null && val < k.dealerPriceCents) fail(400, `${k.name} 的${label}不能低于上游经销成本 ¥${(k.dealerPriceCents / 100).toFixed(2)}`)
+
+      if (isManual) {
+        if (typeof body.category === 'string' && body.category.trim()) {
+          const cate = ensureLocalCategory(body.category)
+          p.cateId = cate.cateId
+          p.category = cate.name
         }
-        if (u.price !== null && u.agentPrice !== null && u.agentPrice > u.price) {
-          fail(400, `${k.name} 的代理供货价不能高于零售价`)
+        if (typeof body.provider === 'string' && body.provider.trim()) {
+          p.provider = body.provider.trim().slice(0, 60)
         }
-        k.price = u.price
-        k.agentPrice = u.agentPrice
-        if (typeof u.duration === 'string' && u.duration.trim()) k.duration = u.duration.trim().slice(0, 120)
-        if (typeof u.region === 'string' && u.region.trim()) k.region = u.region.trim().slice(0, 120)
-        if (u.externalShopUrl !== undefined) {
-          const skuShopUrl = normalizeExternalShopUrl(u.externalShopUrl, `${k.name} 的 16688 链接`)
-          if (skuShopUrl) k.externalShopUrl = skuShopUrl
-          else delete k.externalShopUrl
+        if (body.logo !== undefined) {
+          p.logo = normalizeManualLogo(body.logo, p.provider || inferProvider(p.name, p.category))
         }
-        if (u.externalShopPrice !== undefined) {
-          const skuShopPrice = normalizeExternalShopPrice(u.externalShopPrice, `${k.name} 的 16688 同步售价`)
-          if (skuShopPrice !== null) k.externalShopPrice = skuShopPrice
-          else delete k.externalShopPrice
+        if (typeof body.subtitle === 'string') p.subtitle = body.subtitle.trim().slice(0, 200)
+        if (typeof body.description === 'string') p.description = body.description.trim().slice(0, 5000)
+        if (typeof body.unitName === 'string' && body.unitName.trim()) p.unitName = body.unitName.trim().slice(0, 16)
+        if (body.fulfillmentMode === 'cdk' || body.fulfillmentMode === 'manual') {
+          p.fulfillmentMode = body.fulfillmentMode
+          p.type = body.fulfillmentMode === 'cdk' ? 2 : 1
+        }
+        if (body.onceMinCount !== undefined) {
+          const minC = Number(body.onceMinCount)
+          if (!Number.isInteger(minC) || minC < 1 || minC > 99) fail(400, '最低起购数量须为 1–99 的整数')
+          p.onceMinCount = minC
+        }
+        if (body.onceMaxCount !== undefined) {
+          const maxC = Number(body.onceMaxCount)
+          if (!Number.isInteger(maxC) || maxC < 0 || maxC > 99) fail(400, '单次限购数量须为 0–99 的整数')
+          if (maxC > 0 && maxC < (p.onceMinCount || 1)) fail(400, '单次限购数量不能小于最低起购数量')
+          p.onceMaxCount = maxC
+          p.payLimit = maxC > 0 ? 1 : 0
+        }
+        if (body.buyerInfoConfig !== undefined || body.needBuyerInfo !== undefined) {
+          const cfgList = body.buyerInfoConfig !== undefined ? normalizeBuyerInfoConfig(body.buyerInfoConfig) : (p.buyerInfoConfig || [])
+          p.buyerInfoConfig = cfgList
+          p.needBuyerInfo = (body.needBuyerInfo ?? p.needBuyerInfo) === true && cfgList.length > 0
+        }
+        p.packages = normalizeManualPackages(body.packages, p.upstreamProductId, p.logo, p.packages || [])
+        p.specType = p.packages.length > 1 ? 1 : 0
+        p.attr = p.packages.length > 1 ? [{ attr_name: '规格', attr_values: p.packages.map(k => k.name) }] : []
+        p.updatedAt = Math.floor(now() / 1000)
+      } else {
+        for (const k of p.packages) {
+          const u = body.packages.find(x => x.id === k.id)
+          if (!u) fail(400, '缺少规格项配置')
+          for (const [val, label] of [[u.price, '零售价'], [u.agentPrice, '代理供货价']]) {
+            if (val !== null && (!Number.isSafeInteger(val) || val < 1 || val > 100000000)) fail(400, `${label}须为有效人民币分，或留空待定`)
+            if (val !== null && val < k.dealerPriceCents) fail(400, `${k.name} 的${label}不能低于上游经销成本 ¥${(k.dealerPriceCents / 100).toFixed(2)}`)
+          }
+          if (u.price !== null && u.agentPrice !== null && u.agentPrice > u.price) {
+            fail(400, `${k.name} 的代理供货价不能高于零售价`)
+          }
+          k.price = u.price
+          k.agentPrice = u.agentPrice
+          if (typeof u.duration === 'string' && u.duration.trim()) k.duration = u.duration.trim().slice(0, 120)
+          if (typeof u.region === 'string' && u.region.trim()) k.region = u.region.trim().slice(0, 120)
+          if (u.externalShopUrl !== undefined) {
+            const skuShopUrl = normalizeExternalShopUrl(u.externalShopUrl, `${k.name} 的 1688 链接`)
+            if (skuShopUrl) k.externalShopUrl = skuShopUrl
+            else delete k.externalShopUrl
+          }
+          if (u.externalShopPrice !== undefined) {
+            const skuShopPrice = normalizeExternalShopPrice(u.externalShopPrice, `${k.name} 的 1688 同步售价`)
+            if (skuShopPrice !== null) k.externalShopPrice = skuShopPrice
+            else delete k.externalShopPrice
+          }
         }
       }
+
       if (body.externalShopUrl !== undefined) {
-        const prodShopUrl = normalizeExternalShopUrl(body.externalShopUrl, '商品 16688 专属链接')
+        const prodShopUrl = normalizeExternalShopUrl(body.externalShopUrl, '商品 1688 专属链接')
         if (prodShopUrl) p.externalShopUrl = prodShopUrl
         else delete p.externalShopUrl
       }
       if (body.externalShopPrice !== undefined) {
-        const prodShopPrice = normalizeExternalShopPrice(body.externalShopPrice, '商品 16688 同步售价')
+        const prodShopPrice = normalizeExternalShopPrice(body.externalShopPrice, '商品 1688 同步售价')
         if (prodShopPrice !== null) p.externalShopPrice = prodShopPrice
         else delete p.externalShopPrice
       }
@@ -723,8 +1032,148 @@ export function createCatalogSync(db, { admall, config, audit, now = Date.now } 
       db.prepare('UPDATE products SET data=? WHERE id=?').run(JSON.stringify(p), p.id)
       checkInversionAlerts()
       audit?.(user, 'product.update', p.id, JSON.stringify({ active: p.active, listingOnly: p.listingOnly }))
-      return p
+      return rawProducts().find(x => x.id === p.id) || p
     })
+  }
+
+  function deleteManualProduct(user, productId) {
+    return transaction(db, () => {
+      const row = db.prepare('SELECT id, upstream_product_id, data FROM products WHERE id=?').get(productId)
+      if (!row) fail(404, '商品不存在')
+      const p = JSON.parse(row.data)
+      const isOfflineSeed = p.id === 'p-2001' && p.listingOnly === true && config.mode === 'disabled'
+      if (p.source !== 'manual' && !isOfflineSeed) {
+        fail(400, '仅支持删除自营发布商品（同步商品请改为隐藏下架）')
+      }
+      if (row.upstream_product_id) {
+        db.prepare("DELETE FROM local_cdk_pool WHERE product_id=? AND status='available'").run(row.upstream_product_id)
+      }
+      db.prepare('DELETE FROM products WHERE id=?').run(productId)
+      checkInversionAlerts()
+      audit?.(user, 'product.delete', productId, p.name || '')
+      return { ok: true, id: productId }
+    })
+  }
+
+  function decrementManualStock(productId, packageId, qty) {
+    const row = db.prepare('SELECT data FROM products WHERE id=?').get(productId)
+    if (!row) return
+    const p = JSON.parse(row.data)
+    if (p.source !== 'manual' || p.fulfillmentMode !== 'manual') return
+    const pkg = (p.packages || []).find(k => k.id === packageId)
+    if (!pkg) return
+    pkg.stock = Math.max(0, Number(pkg.stock || 0) - Number(qty || 1))
+    db.prepare('UPDATE products SET data=? WHERE id=?').run(JSON.stringify(p), p.id)
+  }
+
+  function resolveProductForCdk(productIdOrNum) {
+    const all = rawProducts()
+    return all.find(p => p.id === String(productIdOrNum) || String(p.upstreamProductId) === String(productIdOrNum)) || null
+  }
+
+  function listCdkPool({ productId = '', skuKey = '', status = '', limit = 200 } = {}) {
+    const lim = Math.min(500, Math.max(1, Number(limit) || 200))
+    const allProds = rawProducts()
+    const prodByNum = new Map(allProds.filter(p => p.upstreamProductId).map(p => [p.upstreamProductId, p]))
+    let filterNumId = null
+    if (productId) {
+      const target = resolveProductForCdk(productId)
+      if (!target || !target.upstreamProductId) return { items: [], summary: [] }
+      filterNumId = target.upstreamProductId
+    }
+    const where = []
+    const params = []
+    if (filterNumId != null) { where.push('product_id=?'); params.push(filterNumId) }
+    if (skuKey) { where.push('sku_key=?'); params.push(String(skuKey)) }
+    if (status && ['available', 'used'].includes(status)) { where.push('status=?'); params.push(status) }
+    const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : ''
+    const rows = db.prepare(`SELECT * FROM local_cdk_pool ${whereSql} ORDER BY CASE WHEN status='available' THEN 0 ELSE 1 END, id DESC LIMIT ?`).all(...params, lim)
+    const items = rows.map(r => {
+      const p = prodByNum.get(r.product_id)
+      const pkg = p?.packages?.find(k => k.skuKey === r.sku_key)
+      return {
+        id: r.id,
+        productId: p?.id || String(r.product_id),
+        upstreamProductId: r.product_id,
+        productName: p?.name || `#${r.product_id}`,
+        skuKey: r.sku_key,
+        skuName: r.sku_key === '*' ? '全部规格通用' : (pkg?.name || r.sku_key),
+        code: r.code,
+        status: r.status,
+        orderId: r.order_id || null,
+        note: r.note || '',
+        createdAt: r.created_at,
+        usedAt: r.used_at || null,
+      }
+    })
+    const summaryRows = db.prepare(`
+      SELECT product_id, sku_key,
+        SUM(CASE WHEN status='available' THEN 1 ELSE 0 END) AS available,
+        SUM(CASE WHEN status='used' THEN 1 ELSE 0 END) AS used
+      FROM local_cdk_pool
+      ${filterNumId != null ? 'WHERE product_id=?' : ''}
+      GROUP BY product_id, sku_key
+      ORDER BY product_id DESC, sku_key ASC
+    `).all(...(filterNumId != null ? [filterNumId] : []))
+    const summary = summaryRows.map(s => {
+      const p = prodByNum.get(s.product_id)
+      const pkg = p?.packages?.find(k => k.skuKey === s.sku_key)
+      return {
+        productId: p?.id || String(s.product_id),
+        upstreamProductId: s.product_id,
+        productName: p?.name || `#${s.product_id}`,
+        skuKey: s.sku_key,
+        skuName: s.sku_key === '*' ? '全部规格通用' : (pkg?.name || s.sku_key),
+        available: Number(s.available || 0),
+        used: Number(s.used || 0),
+      }
+    })
+    return { items, summary }
+  }
+
+  function importCdkCodes(user, { productId, skuKey, codesText, note = '' } = {}) {
+    const prod = resolveProductForCdk(productId)
+    if (!prod || !prod.upstreamProductId) fail(404, '目标商品不存在')
+    const cleanSku = String(skuKey || '').trim()
+    if (cleanSku !== '*' && !(prod.packages || []).some(k => k.skuKey === cleanSku)) {
+      fail(400, '请选择有效的商品规格')
+    }
+    const rawLines = String(codesText || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+    if (!rawLines.length) fail(400, '请粘贴至少一条卡密（每行一条）')
+    if (rawLines.length > 2000) fail(400, '单次最多导入 2000 条卡密')
+    for (const line of rawLines) {
+      if (line.length > 500) fail(400, '单条卡密长度不能超过 500 字符')
+    }
+    const cleanNote = String(note || '').trim().slice(0, 120)
+    const iso = new Date(now()).toISOString()
+    let imported = 0
+    let duplicates = 0
+    transaction(db, () => {
+      const stmt = db.prepare(`
+        INSERT OR IGNORE INTO local_cdk_pool(product_id, sku_key, code, status, note, created_at)
+        VALUES (?, ?, ?, 'available', ?, ?)
+      `)
+      for (const code of rawLines) {
+        const res = stmt.run(prod.upstreamProductId, cleanSku, code, cleanNote, iso)
+        if (res.changes === 1) imported++
+        else duplicates++
+      }
+    })
+    const totalAvailable = db.prepare("SELECT COUNT(*) n FROM local_cdk_pool WHERE product_id=? AND status='available' AND (sku_key=? OR sku_key='*')")
+      .get(prod.upstreamProductId, cleanSku).n
+    audit?.(user, 'cdk.import', prod.id, JSON.stringify({ skuKey: cleanSku, imported, duplicates }))
+    return { imported, duplicates, totalAvailable }
+  }
+
+  function deleteCdkCode(user, cdkId) {
+    const idNum = Number(cdkId)
+    if (!Number.isInteger(idNum) || idNum <= 0) fail(400, '卡密编号无效')
+    const existing = db.prepare('SELECT id, product_id, sku_key, status FROM local_cdk_pool WHERE id=?').get(idNum)
+    if (!existing) fail(404, '卡密不存在')
+    if (existing.status !== 'available') fail(409, '已发放的卡密不能删除')
+    db.prepare("DELETE FROM local_cdk_pool WHERE id=? AND status='available'").run(idNum)
+    audit?.(user, 'cdk.delete', String(idNum), `${existing.product_id}/${existing.sku_key}`)
+    return { ok: true, id: idNum }
   }
 
   // ---------------------------------------------------------------------------
@@ -893,7 +1342,13 @@ export function createCatalogSync(db, { admall, config, audit, now = Date.now } 
     syncChanges,
     refreshOffers,
     adminOverview,
+    createManualProduct,
     updateAdminProduct,
+    deleteManualProduct,
+    decrementManualStock,
+    listCdkPool,
+    importCdkCodes,
+    deleteCdkCode,
     getPricingRule,
     applyPricingRule,
   }

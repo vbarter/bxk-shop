@@ -106,7 +106,7 @@ export function createMfa(db, { env = {}, now = Date.now } = {}) {
         .run(user.id, seal(secret, user.id), now() + 600000)
       return {
         secret,
-        uri: 'otpauth://totp/' + encodeURIComponent('XBuding:' + user.email) + '?secret=' + secret + '&issuer=XBuding&algorithm=SHA1&digits=6&period=30',
+        uri: 'otpauth://totp/' + encodeURIComponent('巴小卡AI小店:' + user.email) + '?secret=' + secret + '&issuer=' + encodeURIComponent('巴小卡AI小店') + '&algorithm=SHA1&digits=6&period=30',
         expiresAt: now() + 600000,
       }
     },

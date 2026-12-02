@@ -63,8 +63,11 @@ export function createFulfillment(db, { admall, catalogSync, budget = null, env 
     let upstreamBuyerInfo = []
     let maskedSummary = []
 
-    if (category?.needBuyerInfo) {
-      const cfgList = category.buyerInfoConfig || []
+    const needBuyerInfo = product?.source === 'manual'
+      ? !!(product.needBuyerInfo && Array.isArray(product.buyerInfoConfig) && product.buyerInfoConfig.length)
+      : !!category?.needBuyerInfo
+    if (needBuyerInfo) {
+      const cfgList = product?.source === 'manual' ? (product.buyerInfoConfig || []) : (category?.buyerInfoConfig || [])
       const cfgMap = new Map(cfgList.map(f => [f.field_key, f]))
       if (!Array.isArray(buyerInfoInput) || buyerInfoInput.length !== quantity) {
         fail(400, `请按购买份数完整填写 ${quantity} 份充值资料`)
@@ -260,9 +263,53 @@ export function createFulfillment(db, { admall, catalogSync, budget = null, env 
       const ord = db.prepare('SELECT * FROM orders WHERE id=?').get(orderId)
       if (!row || !ord || ord.payment !== 'paid' || row.terminal) return row
       if (deliveryHold(db, orderId)) return row
+
+      // 1. Prefer local CDK pool FIRST (works for both self-hosted manual products and synced products even when upstream API is disabled).
+      if (['pending', 'failed', 'blocked'].includes(row.state)) {
+        const spareCdks = db.prepare(`
+          SELECT id, code FROM local_cdk_pool
+          WHERE product_id=? AND status='available' AND (sku_key=? OR sku_key='*')
+          ORDER BY id ASC LIMIT ?
+        `).all(row.product_id, row.sku_key, row.cart_num)
+        if (spareCdks.length === row.cart_num) {
+          const iso = new Date(now()).toISOString()
+          const deliveryText = spareCdks.map(c => c.code).join('\n')
+          let claimed = false
+          transaction(db, () => {
+            const claimStmt = db.prepare("UPDATE local_cdk_pool SET status='used',order_id=?,used_at=? WHERE id=? AND status='available'")
+            for (const c of spareCdks) {
+              if (claimStmt.run(orderId, iso, c.id).changes !== 1) {
+                throw new Error('LOCAL_CDK_RACE')
+              }
+            }
+            db.prepare(`
+              UPDATE supplier_orders
+              SET state='received',terminal=1,pay_price='0.00',delivery_summary=?,
+                  last_error=NULL,next_poll_at=0,updated_at=?
+              WHERE order_id=?
+            `).run(deliveryText, iso, orderId)
+            db.prepare("UPDATE orders SET status='completed',fulfillment='delivered',delivery_note=?,delivered_at=COALESCE(delivered_at,?) WHERE id=?")
+              .run(deliveryText, iso, orderId)
+            event?.(orderId, '充值交付已完成', deliveryText)
+            resolveAlert(db, 'supplier:' + orderId, now())
+            claimed = true
+          })
+          if (claimed) {
+            Promise.resolve(onDelivered?.(orderId)).catch(() => {})
+            return db.prepare('SELECT * FROM supplier_orders WHERE order_id=?').get(orderId)
+          }
+        }
+      }
+
+      // Self-hosted manual products never dispatch to external upstream API; leave queued for admin manual fulfillment.
+      const localProd = catalogSync?.rawProducts?.().find(p => p.upstreamProductId === row.product_id)
+      if (localProd?.source === 'manual') {
+        return row
+      }
+
       if (isSpendingPaused() || !admall.config.canWrite) return row
 
-      // 1. If previous attempt had an uncertain network outcome, query order/status FIRST to prevent double-spend.
+      // 1.5 If previous attempt had an uncertain network outcome, query order/status FIRST to prevent double-spend.
       if (row.state === 'unknown_create') {
         const checkRes = await admall.getOrderStatuses([row.out_order_sn])
         const matched = checkRes?.list?.[0]
@@ -273,41 +320,6 @@ export function createFulfillment(db, { admall, catalogSync, budget = null, env 
       }
 
       if (!['pending', 'failed', 'blocked', 'unknown_create'].includes(row.state)) return row
-
-      // 1.5 Prefer local spare CDK pool (e.g. upstream replacement CDKs) before spending dealer balance.
-      const spareCdks = db.prepare(`
-        SELECT id, code FROM local_cdk_pool
-        WHERE product_id=? AND status='available' AND (sku_key=? OR sku_key='*')
-        ORDER BY id ASC LIMIT ?
-      `).all(row.product_id, row.sku_key, row.cart_num)
-      if (spareCdks.length === row.cart_num) {
-        const iso = new Date(now()).toISOString()
-        const deliveryText = spareCdks.map(c => c.code).join('\n')
-        let claimed = false
-        transaction(db, () => {
-          const claimStmt = db.prepare("UPDATE local_cdk_pool SET status='used',order_id=?,used_at=? WHERE id=? AND status='available'")
-          for (const c of spareCdks) {
-            if (claimStmt.run(orderId, iso, c.id).changes !== 1) {
-              throw new Error('LOCAL_CDK_RACE')
-            }
-          }
-          db.prepare(`
-            UPDATE supplier_orders
-            SET state='received',terminal=1,pay_price='0.00',delivery_summary=?,
-                last_error=NULL,next_poll_at=0,updated_at=?
-            WHERE order_id=?
-          `).run(deliveryText, iso, orderId)
-          db.prepare("UPDATE orders SET status='completed',fulfillment='delivered',delivery_note=?,delivered_at=COALESCE(delivered_at,?) WHERE id=?")
-            .run(deliveryText, iso, orderId)
-          event?.(orderId, '充值交付已完成', deliveryText)
-          resolveAlert(db, 'supplier:' + orderId, now())
-          claimed = true
-        })
-        if (claimed) {
-          Promise.resolve(onDelivered?.(orderId)).catch(() => {})
-          return db.prepare('SELECT * FROM supplier_orders WHERE order_id=?').get(orderId)
-        }
-      }
 
       // 2. Real-time offer & cost-inversion check right before spending dealer balance.
       const offerRes = await admall.getProductOffers([row.product_id])

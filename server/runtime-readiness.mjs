@@ -35,7 +35,15 @@ export function readinessReport({ db, env = {}, origin, security, mfa, admallCfg
     admallCredsReady = false
   }
 
-  const activeSellable = products.filter(p => p.active && !p.listingOnly && p.packages.some(k => Number.isSafeInteger(k.price) && k.price >= k.dealerPriceCents))
+  const selfHostedNoUpstream = admallCfg?.mode === 'disabled'
+  const activeSellable = products.filter(p =>
+    p.active &&
+    !p.listingOnly &&
+    p.packages.some(k => {
+      const effectiveStock = p.source === 'manual' && p.fulfillmentMode === 'cdk' ? (k.cdkPoolAvailable ?? 0) : k.stock
+      return Number.isSafeInteger(k.price) && k.price >= k.dealerPriceCents && effectiveStock >= (p.onceMinCount || 1)
+    })
+  )
   const budgetSummary = budget.summary()
 
   const checks = [
@@ -84,14 +92,16 @@ export function readinessReport({ db, env = {}, origin, security, mfa, admallCfg
     {
       id: 'admall_credentials',
       label: '上游供货网关与密钥已就绪',
-      passed: admallCredsReady,
-      hint: '配置 ADMALL_BASE_URL (HTTPS) 及 ADMALL_ACCESS_KEY / SECRET_KEY',
+      passed: selfHostedNoUpstream ? true : admallCredsReady,
+      hint: selfHostedNoUpstream ? '当前为自营/卡密池模式（未启用外部供货网关）' : '配置 ADMALL_BASE_URL (HTTPS) 及 ADMALL_ACCESS_KEY / SECRET_KEY',
+      ...(selfHostedNoUpstream ? { recommended: true } : {}),
     },
     {
       id: 'budget',
       label: '已设置有限的单笔与每日供货支出预算上限',
-      passed: budgetSummary.configured,
-      hint: '配置 ADMALL_MAX_SINGLE_COST_YUAN 与 ADMALL_DAILY_BUDGET_YUAN',
+      passed: selfHostedNoUpstream ? true : budgetSummary.configured,
+      hint: selfHostedNoUpstream ? '自营/卡密池模式不扣上游钱包余额' : '配置 ADMALL_MAX_SINGLE_COST_YUAN 与 ADMALL_DAILY_BUDGET_YUAN',
+      ...(selfHostedNoUpstream ? { recommended: true } : {}),
     },
     {
       id: 'catalog_ready',
@@ -141,7 +151,10 @@ export function assertProductionStartup(report, { env = {} } = {}) {
   }
 
   if (isProd && wantsLiveMoney) {
-    const moneyRequired = ['captcha', 'mfa', 'collection', 'admall_credentials', 'budget', 'backup_health']
+    const needsSupplier = env.ADMALL_MODE !== 'disabled'
+    const moneyRequired = needsSupplier
+      ? ['captcha', 'mfa', 'collection', 'admall_credentials', 'budget', 'backup_health']
+      : ['captcha', 'mfa', 'collection', 'backup_health']
     const failedMoney = report.checks.filter(c => moneyRequired.includes(c.id) && !c.passed).map(c => c.id)
     if (failedMoney.length) {
       throw new Error(`Live transaction mode blocked by readiness checks: ${failedMoney.join(', ')}`)

@@ -69,7 +69,7 @@ async function switchDemo(role: 'customer' | 'agent' | 'admin') {
       <section class="app-panel auth-card">
         <header class="auth-head">
           <span class="app-eyebrow"><ShieldCheck :size="12" />ACCOUNT ACCESS</span>
-          <h1>{{ mode === 'login' ? '登录 XBuding 账户' : '注册新账户' }}</h1>
+          <h1>{{ mode === 'login' ? '登录 巴小卡AI小店 账户' : '注册新账户' }}</h1>
           <p>普通选购支持免注册游客下单；登录账户可集中管理多笔订单或申请一级代理分店。</p>
         </header>
 

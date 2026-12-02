@@ -44,6 +44,8 @@ export interface Package {
   dealerPriceCents?: number
   upstreamDealerPrice?: string
   stock: number
+  cdkPoolAvailable?: number
+  cdkPoolUsed?: number
   duration: string
   region: string
   available?: boolean
@@ -61,6 +63,8 @@ export interface SalesPolicy {
 
 export interface Product {
   id: string
+  source?: 'manual' | 'synced'
+  fulfillmentMode?: 'cdk' | 'manual' | 'upstream'
   upstreamProductId?: number
   cateId: number
   category: string

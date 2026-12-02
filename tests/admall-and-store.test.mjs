@@ -1369,7 +1369,7 @@ test('16. SEO & Performance: dynamic SSR meta, Schema.org JSON-LD, sitemap.xml, 
     assert.equal(homeDoc.statusCode, 200)
     assert.match(homeDoc.html, /"@type":"ItemList"/)
     assert.match(homeDoc.html, /id="xbuding-boot"/)
-    assert.match(homeDoc.html, /<h1>XBuding · AI 订阅官方正规代充商城<\/h1>/)
+    assert.match(homeDoc.html, /<h1>巴小卡AI小店 · AI 订阅官方正规代充商城<\/h1>/)
 
     // 4. Product detail SSR injects Product + AggregateOffer JSON-LD and canonical URL
     const prodDoc = renderSeoDocument(template, '/products/p-2001', 'https://xbuding.com', snapshot)
@@ -2027,6 +2027,167 @@ test('23. Local spare CDK pool fulfills matching product first without spending 
     assert.ok(o2After.supplier.groupOrderSn, 'Second order should dispatch to Admall upstream')
     await ctx.api.catalogSync.refreshBalance()
     assert.ok(Number((await ctx.rawCall('/admin/admall')).data.balance) < balBefore)
+  } finally {
+    await ctx.close()
+  }
+})
+
+test('24. Self-hosted manual product publishing, multi-SKU editing, CDK pool auto-fulfillment without upstream, and deletion', async () => {
+  // Self-hosted mode (ADMALL_MODE=disabled) allows live payment boot without external supplier keys
+  const baseReport = ids => ({ checks: ids.map(([id, passed]) => ({ id, passed })) })
+  assert.doesNotThrow(() =>
+    assertProductionStartup(
+      baseReport([['https', true], ['captcha', true], ['identities', true], ['buyer_key', true], ['mfa_key', true], ['mfa', true], ['collection', true], ['admall_credentials', false], ['budget', false], ['backup_health', true]]),
+      { env: { NODE_ENV: 'production', ADMALL_MODE: 'disabled', ALIPAY_MODE: 'epay' } }
+    )
+  )
+
+  const ctx = await startTestServer({
+    env: {
+      ADMALL_MODE: 'disabled',
+      USDT_MODE: 'mock',
+      ALIPAY_MODE: 'mock',
+    },
+  })
+  try {
+    await ctx.verifiedPost('/dev/session', { role: 'admin' })
+
+    // 1. Publish a manual CDK product with 2 SKUs
+    const createdCdk = await ctx.verifiedPost('/admin/products', {
+      name: '自营 ChatGPT Plus 秒发卡密',
+      subtitle: '本地卡密池自动秒发',
+      category: '自营 AI 卡密',
+      provider: 'OpenAI',
+      logo: '/brands/openai.svg',
+      fulfillmentMode: 'cdk',
+      active: true,
+      listingOnly: false,
+      packages: [
+        { name: 'Plus 月卡', dealerPriceCents: 10000, price: 13800, agentPrice: 12000, stock: 0, duration: '1 个月', region: '全球' },
+        { name: 'Pro 月卡', dealerPriceCents: 50000, price: 65000, agentPrice: 58000, stock: 0, duration: '1 个月', region: '全球' },
+      ],
+    })
+    assert.equal(createdCdk.status, 200)
+    assert.equal(createdCdk.data.source, 'manual')
+    assert.equal(createdCdk.data.fulfillmentMode, 'cdk')
+    assert.equal(createdCdk.data.packages.length, 2)
+    const cdkProd = createdCdk.data
+    const plusSku = cdkProd.packages[0]
+
+    // Before importing CDKs, public stock must be 0 (not purchasable)
+    const pubBefore = (await ctx.rawCall('/products')).data.find(p => p.id === cdkProd.id)
+    assert.equal(pubBefore.packages[0].stock, 0)
+    assert.equal(pubBefore.packages[0].available, false)
+
+    // 2. Batch import CDKs with a duplicate line -> dedupes and exposes exact live stock
+    const imp = await ctx.verifiedPost('/admin/cdk-pool/import', {
+      productId: cdkProd.id,
+      skuKey: plusSku.skuKey,
+      codesText: 'BXK-CDK-001\nBXK-CDK-002\nBXK-CDK-001\nBXK-CDK-003\n',
+      note: '首批备货',
+    })
+    assert.equal(imp.status, 200)
+    assert.equal(imp.data.imported, 3)
+    assert.equal(imp.data.duplicates, 1)
+    assert.equal(imp.data.totalAvailable, 3)
+
+    // Delete one unused CDK via API -> remaining stock drops to 2
+    const poolList = (await ctx.rawCall(`/admin/cdk-pool?productId=${cdkProd.id}`)).data
+    assert.equal(poolList.items.length, 3)
+    const codeToDelete = poolList.items.find(x => x.code === 'BXK-CDK-003')
+    assert.equal((await ctx.verifiedPost(`/admin/cdk-pool/${codeToDelete.id}/delete`, {})).status, 200)
+
+    const pubReady = (await ctx.rawCall('/products')).data.find(p => p.id === cdkProd.id)
+    assert.equal(pubReady.packages[0].stock, 2)
+    assert.equal(pubReady.packages[0].available, true)
+
+    // 3. Customer purchases 1 unit with ADMALL_MODE=disabled -> auto-dispenses from local CDK pool!
+    await ctx.verifiedPost('/dev/session', { role: 'customer' })
+    const ord1 = await ctx.verifiedPost('/orders', {
+      packageId: plusSku.id,
+      quantity: 1,
+      contact: 'cdk-buyer@example.com',
+      note: '',
+    })
+    assert.equal(ord1.status, 200)
+    assert.equal((await ctx.verifiedPost(`/orders/${ord1.data.id}/payment/usdt`, { network: 'bep20' })).status, 200)
+    assert.equal((await ctx.verifiedPost(`/orders/${ord1.data.id}/payment/usdt/mock`, {})).status, 200)
+    await ctx.api.fulfillment.submitOrderNow(ord1.data.id)
+
+    await ctx.verifiedPost('/dev/session', { role: 'admin' })
+    const ord1After = (await ctx.rawCall(`/admin/orders/${ord1.data.id}`)).data
+    assert.equal(ord1After.status, 'completed')
+    assert.equal(ord1After.fulfillment, 'delivered')
+    assert.equal(ord1After.delivery_note, 'BXK-CDK-001')
+
+    // Remaining public stock automatically drops from 2 -> 1
+    const pubAfterSale = (await ctx.rawCall('/products')).data.find(p => p.id === cdkProd.id)
+    assert.equal(pubAfterSale.packages[0].stock, 1)
+
+    // 4. Publish manual-fulfillment product with custom buyer info field, edit SKUs, buy -> decrements stock & stays queued for manual delivery
+    const createdManual = await ctx.verifiedPost('/admin/products', {
+      name: 'Claude Pro 人工代充',
+      category: 'Claude 会员代充',
+      provider: 'Anthropic',
+      logo: '/brands/claude.svg',
+      fulfillmentMode: 'manual',
+      active: true,
+      listingOnly: false,
+      needBuyerInfo: true,
+      buyerInfoConfig: [
+        { field_key: 'claude_email', field_name: 'Claude 邮箱', field_type: 'email', required: 1, placeholder: '输入邮箱' },
+      ],
+      packages: [
+        { name: 'Pro 月度', dealerPriceCents: 12000, price: 15800, agentPrice: 13800, stock: 5, duration: '1 个月', region: '全球' },
+      ],
+    })
+    assert.equal(createdManual.status, 200)
+    const manProd = createdManual.data
+
+    // Update manual product: add a 2nd SKU
+    const updatedManual = await ctx.verifiedPost(`/admin/products/${manProd.id}`, {
+      ...manProd,
+      packages: [
+        ...manProd.packages,
+        { name: 'Max 5x 月度', dealerPriceCents: 55000, price: 68000, agentPrice: 60000, stock: 3, duration: '1 个月', region: '全球' },
+      ],
+    })
+    assert.equal(updatedManual.status, 200)
+    assert.equal(updatedManual.data.packages.length, 2)
+
+    // Customer buys manual product without required email -> rejected; with valid email -> succeeds & decrements stock
+    await ctx.verifiedPost('/dev/session', { role: 'customer' })
+    const badManualOrd = await ctx.verifiedPost('/orders', {
+      packageId: updatedManual.data.packages[0].id,
+      quantity: 1,
+      contact: 'm@example.com',
+      note: '',
+      buyerInfo: [],
+    })
+    assert.equal(badManualOrd.status, 400)
+
+    const goodManualOrd = await ctx.verifiedPost('/orders', {
+      packageId: updatedManual.data.packages[0].id,
+      quantity: 2,
+      contact: 'm@example.com',
+      note: '',
+      buyerInfo: [{ claude_email: 'a@claude.test' }, { claude_email: 'b@claude.test' }],
+    })
+    assert.equal(goodManualOrd.status, 200)
+    assert.equal((await ctx.verifiedPost(`/orders/${goodManualOrd.data.id}/payment/usdt`, { network: 'bep20' })).status, 200)
+    assert.equal((await ctx.verifiedPost(`/orders/${goodManualOrd.data.id}/payment/usdt/mock`, {})).status, 200)
+    await ctx.api.fulfillment.submitOrderNow(goodManualOrd.data.id)
+
+    await ctx.verifiedPost('/dev/session', { role: 'admin' })
+    const manAfter = (await ctx.rawCall('/admin/products')).data.find(p => p.id === manProd.id)
+    assert.equal(manAfter.packages[0].stock, 3) // 5 - 2 = 3
+    const manOrd = (await ctx.rawCall(`/admin/orders/${goodManualOrd.data.id}`)).data
+    assert.equal(manOrd.fulfillment, 'queued')
+
+    // 5. Delete manual product succeeds cleanly
+    const delRes = await ctx.verifiedPost(`/admin/products/${manProd.id}/delete`, {})
+    assert.equal(delRes.status, 200)
+    assert.equal((await ctx.rawCall('/admin/products')).data.some(p => p.id === manProd.id), false)
   } finally {
     await ctx.close()
   }

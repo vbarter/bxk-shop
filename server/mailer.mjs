@@ -33,7 +33,7 @@ export function mailerConfig(env = {}) {
   }
   const from = String(env.EMAIL_FROM || '').trim()
   if (!from || !extractEmailAddress(from).includes('@')) {
-    throw new Error(`EMAIL_MODE=${mode} requires a valid EMAIL_FROM (e.g. "BXK AI Shop <noreply@bxkaishop.com>")`)
+    throw new Error(`EMAIL_MODE=${mode} requires a valid EMAIL_FROM (e.g. "巴小卡AI小店 <noreply@bxkaishop.com>")`)
   }
 
   if (mode === 'resend') {
@@ -176,7 +176,7 @@ export function buildDeliveryEmailPayload(orderRow, origin = 'https://www.bxkais
   const portalUrl = embeddedUrls[0] || (isSessionCdk ? 'https://admallfb.xyz/zh' : isFinishedAccount ? 'https://2fa.live/' : '')
   const sessionUrl = isSessionCdk ? 'https://chatgpt.com/api/auth/session' : ''
 
-  const subject = `【XBuding】发货通知：兑换码已发放（#${orderRow.id.slice(-6)}）`
+  const subject = `【巴小卡AI小店】发货通知：兑换码已发放（#${orderRow.id.slice(-6)}）`
 
   const stepsText = isSessionCdk
     ? [
@@ -196,7 +196,7 @@ export function buildDeliveryEmailPayload(orderRow, origin = 'https://www.bxkais
         ]
 
   const text = [
-    `您好，您在 XBuding 购买的「${prodName}${pkgName && pkgName !== prodName ? ` · ${pkgName}` : ''}」已自动发货！`,
+    `您好，您在 巴小卡AI小店 购买的「${prodName}${pkgName && pkgName !== prodName ? ` · ${pkgName}` : ''}」已自动发货！`,
     '',
     `订单编号：${orderRow.id}`,
     `实付金额：¥${amountYuan}`,
@@ -214,7 +214,7 @@ export function buildDeliveryEmailPayload(orderRow, origin = 'https://www.bxkais
 <body style="margin:0;padding:24px 12px;background:#f7f8fa;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;color:#0f172a;">
   <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;">
     <div style="padding:18px 22px;background:#13684f;color:#ffffff;">
-      <div style="font-size:12px;opacity:0.88;letter-spacing:0.06em;">XBUDING · 自动发货通知</div>
+      <div style="font-size:12px;opacity:0.88;letter-spacing:0.06em;">巴小卡AI小店 · 自动发货通知</div>
       <h1 style="margin:4px 0 0;font-size:18px;font-weight:700;">您的兑换码已发放</h1>
     </div>
     <div style="padding:20px 22px;">

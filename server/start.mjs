@@ -227,7 +227,7 @@ const server = createServer(async (req, res) => {
 
 server.requestTimeout = 90000
 server.headersTimeout = 15000
-server.listen(port, host, () => console.log(`XBuding server listening on http://${host}:${port}`))
+server.listen(port, host, () => console.log(`巴小卡AI小店 server listening on http://${host}:${port}`))
 
 function close() {
   server.close(() => {

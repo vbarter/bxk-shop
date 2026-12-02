@@ -7,8 +7,8 @@ import {
 } from 'naive-ui'
 import {
   Activity, AlertTriangle, ArrowDownToLine, ArrowRight, ArrowUpRight, BarChart3, Bell, Check, CheckCircle2, ChevronsUpDown,
-  ClipboardList, CloudDownload, Copy, CreditCard, ExternalLink, Inbox, LayoutDashboard, LifeBuoy, Package,
-  RefreshCw, RotateCcw, ScrollText, Search, Server, ShieldCheck, Sparkles, Store, Users, Wallet, Zap,
+  ClipboardList, CloudDownload, Copy, CreditCard, ExternalLink, Inbox, KeyRound, LayoutDashboard, LifeBuoy, Package, Plus,
+  RefreshCw, RotateCcw, ScrollText, Search, Server, ShieldCheck, Sparkles, Store, Trash2, Users, Wallet, Zap,
 } from '@lucide/vue'
 import BrandMark from '../components/app/BrandMark.vue'
 import ThemeToggle from '../components/app/ThemeToggle.vue'
@@ -167,6 +167,79 @@ const drawerError = ref('')
 
 const editingProd = ref<Product>()
 const prodDrawer = ref(false)
+const prodDrawerMode = ref<'create' | 'edit'>('edit')
+
+interface CdkPoolItem {
+  id: number
+  productId: string
+  upstreamProductId: number
+  productName: string
+  skuKey: string
+  skuName: string
+  code: string
+  status: 'available' | 'used'
+  orderId: string | null
+  note: string
+  createdAt: string
+  usedAt: string | null
+}
+interface CdkPoolSummary {
+  productId: string
+  upstreamProductId: number
+  productName: string
+  skuKey: string
+  skuName: string
+  available: number
+  used: number
+}
+const cdkDrawer = ref(false)
+const cdkLoading = ref(false)
+const cdkProductId = ref('')
+const cdkSkuKey = ref('')
+const cdkCodesText = ref('')
+const cdkNote = ref('')
+const cdkItems = ref<CdkPoolItem[]>([])
+const cdkSummary = ref<CdkPoolSummary[]>([])
+const cdkError = ref('')
+
+const BRAND_LOGO_PRESETS = [
+  { label: 'OpenAI / ChatGPT', value: '/brands/openai.svg' },
+  { label: 'Claude', value: '/brands/claude.svg' },
+  { label: 'Google Gemini', value: '/brands/gemini.svg' },
+  { label: 'X / Grok', value: '/brands/x.svg' },
+  { label: '通用数字服务', value: '/brands/creative-cloud.svg' },
+]
+
+const CATEGORY_SUGGESTIONS = [
+  'ChatGPT 会员代充',
+  'Claude 会员代充',
+  'Google Gemini 订阅',
+  'Grok 会员代充',
+  'AI 成品账号',
+  '自营数字卡密',
+]
+
+const isEditingManual = computed(() => prodDrawerMode.value === 'create' || editingProd.value?.source === 'manual')
+const manualProductCount = computed(() => products.value.filter(p => p.source === 'manual').length)
+const totalCdkAvailable = computed(() =>
+  products.value.reduce((acc, p) => acc + (p.packages || []).reduce((s, k) => s + Number(k.cdkPoolAvailable || 0), 0), 0)
+)
+const existingCategoryOptions = computed(() => {
+  const names = new Set<string>(CATEGORY_SUGGESTIONS)
+  for (const p of products.value) {
+    if (p.category) names.add(p.category)
+  }
+  return Array.from(names)
+})
+const selectedCdkProduct = computed(() => products.value.find(p => p.id === cdkProductId.value) || null)
+const cdkSkuOptions = computed(() => {
+  const p = selectedCdkProduct.value
+  if (!p) return []
+  return [
+    ...p.packages.map(k => ({ label: `${k.name}（剩余 ${k.cdkPoolAvailable ?? 0}）`, value: k.skuKey })),
+    { label: '全部规格通用 (*)', value: '*' },
+  ]
+})
 
 const transferResolveNote = ref<Record<string, string>>({})
 const transferBindOrder = ref<Record<string, string>>({})
@@ -631,10 +704,185 @@ async function orderTask(action: 'claim' | 'complete' | 'needs-info' | 'fail' | 
   }
 }
 
+function buildNewProductTemplate(preset: 'chatgpt' | 'claude' | 'gemini' | 'grok' | 'blank' = 'chatgpt'): Product {
+  const basePolicy = {
+    confirmed: true,
+    accountRequirements: '支持未订阅或已到期的个人账号；零密码接触，安全合规。',
+    warrantySummary: '充值/发卡失败全额原路退回，全程售后保障。',
+    deliverySla: '付款确认后自动秒发卡密或 1–15 分钟内人工处理。',
+  }
+  const map: Record<string, Partial<Product>> = {
+    chatgpt: {
+      name: 'ChatGPT Plus / Pro 官方会员直充',
+      subtitle: '官方正规渠道开通，支持免密直充或 CDK 自助秒充。',
+      category: 'ChatGPT 会员代充',
+      provider: 'OpenAI',
+      logo: '/brands/openai.svg',
+      fulfillmentMode: 'cdk',
+      description: '下单付款后立即发放专属兑换卡密与操作说明，全程无需提供账号密码，安全稳定。',
+      packages: [
+        { id: '', skuKey: '', name: 'Plus 月度会员', dealerPriceCents: 11000, price: 14800, agentPrice: 12500, stock: 50, duration: '1 个月', region: '全球通用', externalShopUrl: '', externalShopPrice: null },
+      ],
+    },
+    claude: {
+      name: 'Claude Pro / Max 官方订阅代充',
+      subtitle: '稳定正规支付通道，助力高效编程与深度思考。',
+      category: 'Claude 会员代充',
+      provider: 'Anthropic',
+      logo: '/brands/claude.svg',
+      fulfillmentMode: 'manual',
+      needBuyerInfo: true,
+      buyerInfoConfig: [
+        { field_key: 'account_email', field_name: 'Claude 账号邮箱', field_type: 'email', required: 1, placeholder: '请输入需充值的 Claude 邮箱', sort: 1 },
+      ],
+      description: '支持个人 Claude 账号升级 Pro / Max，下单填写账号邮箱，付款后专人极速代充。',
+      packages: [
+        { id: '', skuKey: '', name: 'Claude Pro 月度', dealerPriceCents: 12500, price: 16500, agentPrice: 14000, stock: 50, duration: '1 个月', region: '全球通用', externalShopUrl: '', externalShopPrice: null },
+      ],
+    },
+    gemini: {
+      name: 'Google Gemini Advanced 官方订阅',
+      subtitle: '解锁 Gemini 高级模型与大容量 Google One 云空间。',
+      category: 'Google Gemini 订阅',
+      provider: 'Google Gemini',
+      logo: '/brands/gemini.svg',
+      fulfillmentMode: 'manual',
+      needBuyerInfo: true,
+      buyerInfoConfig: [
+        { field_key: 'google_email', field_name: 'Google 账号邮箱', field_type: 'email', required: 1, placeholder: '请输入 Gmail 邮箱', sort: 1 },
+      ],
+      description: '官方正规升级通道，支持个人 Google 账号直接开通。',
+      packages: [
+        { id: '', skuKey: '', name: 'Gemini Pro 月度', dealerPriceCents: 11000, price: 14800, agentPrice: 12500, stock: 50, duration: '1 个月', region: '全球通用', externalShopUrl: '', externalShopPrice: null },
+      ],
+    },
+    grok: {
+      name: 'SuperGrok / X Premium+ 官方会员',
+      subtitle: '解锁完整版 Grok 与 X 平台高级特权。',
+      category: 'Grok 会员代充',
+      provider: 'X / xAI',
+      logo: '/brands/x.svg',
+      fulfillmentMode: 'manual',
+      description: '官方正规渠道代充开通，稳定防掉。',
+      packages: [
+        { id: '', skuKey: '', name: 'SuperGrok 月度', dealerPriceCents: 18000, price: 22800, agentPrice: 19800, stock: 30, duration: '1 个月', region: '全球通用', externalShopUrl: '', externalShopPrice: null },
+      ],
+    },
+    blank: {
+      name: '',
+      subtitle: '',
+      category: 'AI 订阅服务',
+      provider: 'AI 服务',
+      logo: '/brands/creative-cloud.svg',
+      fulfillmentMode: 'manual',
+      description: '',
+      packages: [
+        { id: '', skuKey: '', name: '标准月度套餐', dealerPriceCents: 0, price: 9900, agentPrice: 8000, stock: 50, duration: '1 个月', region: '全球通用', externalShopUrl: '', externalShopPrice: null },
+      ],
+    },
+  }
+  const tpl = map[preset] || map.blank
+  return {
+    id: '',
+    source: 'manual',
+    fulfillmentMode: tpl.fulfillmentMode || 'manual',
+    cateId: 0,
+    category: tpl.category || 'AI 订阅服务',
+    provider: tpl.provider || 'AI 服务',
+    name: tpl.name || '',
+    subtitle: tpl.subtitle || '',
+    description: tpl.description || '',
+    logo: tpl.logo || '/brands/openai.svg',
+    type: tpl.fulfillmentMode === 'cdk' ? 2 : 1,
+    unitName: '份',
+    specType: 0,
+    attr: [],
+    active: true,
+    listingOnly: false,
+    displayOrder: null,
+    upstreamStatus: 'on_sale',
+    onceMinCount: 1,
+    onceMaxCount: 5,
+    payLimit: 1,
+    refundSwitch: 1,
+    needBuyerInfo: !!tpl.needBuyerInfo,
+    buyerInfoConfig: tpl.buyerInfoConfig ? JSON.parse(JSON.stringify(tpl.buyerInfoConfig)) : [],
+    salesPolicy: { ...basePolicy },
+    externalShopUrl: '',
+    externalShopPrice: null,
+    packages: JSON.parse(JSON.stringify(tpl.packages || [])),
+  }
+}
+
+function openCreateProduct(preset: 'chatgpt' | 'claude' | 'gemini' | 'grok' | 'blank' = 'chatgpt') {
+  prodDrawerMode.value = 'create'
+  editingProd.value = buildNewProductTemplate(preset)
+  drawerError.value = ''
+  prodDrawer.value = true
+}
+
+function applyProductPreset(preset: 'chatgpt' | 'claude' | 'gemini' | 'grok' | 'blank') {
+  editingProd.value = buildNewProductTemplate(preset)
+  drawerError.value = ''
+}
+
+function addManualSku() {
+  if (!editingProd.value) return
+  if (editingProd.value.packages.length >= 30) {
+    toast.warning('单个商品最多配置 30 个规格')
+    return
+  }
+  const idx = editingProd.value.packages.length + 1
+  editingProd.value.packages.push({
+    id: '',
+    skuKey: '',
+    name: `规格 ${idx}`,
+    dealerPriceCents: 0,
+    price: 9900,
+    agentPrice: 8000,
+    stock: 50,
+    duration: '1 个月',
+    region: '全球通用',
+    externalShopUrl: '',
+    externalShopPrice: null,
+  })
+}
+
+function removeManualSku(index: number) {
+  if (!editingProd.value || editingProd.value.packages.length <= 1) return
+  editingProd.value.packages.splice(index, 1)
+}
+
+function addBuyerField(preset?: 'email' | 'session' | 'text') {
+  if (!editingProd.value) return
+  if (!editingProd.value.buyerInfoConfig) editingProd.value.buyerInfoConfig = []
+  if (editingProd.value.buyerInfoConfig.length >= 10) return
+  editingProd.value.needBuyerInfo = true
+  const n = editingProd.value.buyerInfoConfig.length + 1
+  if (preset === 'email') {
+    editingProd.value.buyerInfoConfig.push({ field_key: `account_email_${n}`, field_name: '充值账号邮箱', field_type: 'email', required: 1, placeholder: '请输入需要充值的账号邮箱', sort: 10 - n })
+  } else if (preset === 'session') {
+    editingProd.value.buyerInfoConfig.push({ field_key: `session_token_${n}`, field_name: 'Session 凭证 / 链接', field_type: 'text', required: 1, placeholder: '粘贴免密登录凭证或充值链接', sort: 10 - n })
+  } else {
+    editingProd.value.buyerInfoConfig.push({ field_key: `field_${n}`, field_name: `补充信息 ${n}`, field_type: 'text', required: 1, placeholder: '请输入相关信息', sort: 10 - n })
+  }
+}
+
+function removeBuyerField(index: number) {
+  if (!editingProd.value?.buyerInfoConfig) return
+  editingProd.value.buyerInfoConfig.splice(index, 1)
+  if (!editingProd.value.buyerInfoConfig.length) editingProd.value.needBuyerInfo = false
+}
+
 function openEditProduct(p: Product) {
+  prodDrawerMode.value = 'edit'
   const clone = JSON.parse(JSON.stringify(p)) as Product
   clone.externalShopUrl = clone.externalShopUrl || ''
   clone.externalShopPrice = clone.externalShopPrice ?? null
+  clone.buyerInfoConfig = Array.isArray(clone.buyerInfoConfig) ? clone.buyerInfoConfig : []
+  if (!clone.salesPolicy) {
+    clone.salesPolicy = { confirmed: true, accountRequirements: '', warrantySummary: '', deliverySla: '' }
+  }
   for (const k of clone.packages) {
     k.externalShopUrl = k.externalShopUrl || ''
     k.externalShopPrice = k.externalShopPrice ?? null
@@ -649,12 +897,106 @@ async function saveProduct() {
   busy.value = true
   drawerError.value = ''
   try {
-    await api(`/admin/products/${editingProd.value.id}`, editingProd.value as unknown as Record<string, unknown>)
+    const isCreate = prodDrawerMode.value === 'create'
+    const endpoint = isCreate ? '/admin/products' : `/admin/products/${editingProd.value.id}`
+    const saved = await api<Product>(endpoint, editingProd.value as unknown as Record<string, unknown>)
     prodDrawer.value = false
     await Promise.all([loadAll(true), refreshSession().catch(() => {})])
-    toast.success('商品定价与规则已更新（历史订单保持原快照）')
+    toast.success(
+      isCreate
+        ? saved.fulfillmentMode === 'cdk'
+          ? '自营卡密商品已发布！请点击「管理卡密」批量导入库存即可开售'
+          : '自营商品已发布并在商城生效'
+        : '商品定价与规则已更新（历史订单保持原快照）'
+    )
   } catch (e) {
     drawerError.value = (e as Error).message
+  } finally {
+    busy.value = false
+  }
+}
+
+async function deleteProduct(p: Product) {
+  if (busy.value) return
+  if (!window.confirm(`确认删除商品「${p.name}」？\n未发放的关联卡密会同步清理，历史订单快照不受影响。`)) return
+  busy.value = true
+  try {
+    await api(`/admin/products/${p.id}/delete`, {})
+    await Promise.all([loadAll(true), refreshSession().catch(() => {})])
+    toast.success(`已删除商品「${p.name}」`)
+  } catch (e) {
+    toast.error((e as Error).message)
+  } finally {
+    busy.value = false
+  }
+}
+
+async function loadCdkPool() {
+  cdkLoading.value = true
+  cdkError.value = ''
+  try {
+    const qs = new URLSearchParams()
+    if (cdkProductId.value) qs.set('productId', cdkProductId.value)
+    if (cdkSkuKey.value) qs.set('skuKey', cdkSkuKey.value)
+    const res = await api<{ items: CdkPoolItem[]; summary: CdkPoolSummary[] }>(`/admin/cdk-pool${qs.toString() ? '?' + qs.toString() : ''}`)
+    cdkItems.value = res.items || []
+    cdkSummary.value = res.summary || []
+  } catch (e) {
+    cdkError.value = (e as Error).message
+  } finally {
+    cdkLoading.value = false
+  }
+}
+
+async function openCdkPool(p?: Product, skuKey?: string) {
+  const target = p || products.value.find(x => x.fulfillmentMode === 'cdk') || products.value[0]
+  cdkProductId.value = target?.id || ''
+  cdkSkuKey.value = skuKey || target?.packages?.[0]?.skuKey || ''
+  cdkCodesText.value = ''
+  cdkNote.value = ''
+  cdkError.value = ''
+  cdkDrawer.value = true
+  await loadCdkPool()
+}
+
+function onCdkProductChange(prodId: string) {
+  cdkProductId.value = prodId
+  const p = products.value.find(x => x.id === prodId)
+  cdkSkuKey.value = p?.packages?.[0]?.skuKey || ''
+  loadCdkPool()
+}
+
+async function importCdks() {
+  if (busy.value || !cdkProductId.value || !cdkSkuKey.value || !cdkCodesText.value.trim()) return
+  busy.value = true
+  cdkError.value = ''
+  try {
+    const res = await api<{ imported: number; duplicates: number; totalAvailable: number }>('/admin/cdk-pool/import', {
+      productId: cdkProductId.value,
+      skuKey: cdkSkuKey.value,
+      codesText: cdkCodesText.value,
+      note: cdkNote.value,
+    })
+    cdkCodesText.value = ''
+    await Promise.all([loadCdkPool(), loadAll(true)])
+    toast.success(`已导入 ${res.imported} 条卡密${res.duplicates ? `（跳过 ${res.duplicates} 条重复）` : ''}，当前可用库存 ${res.totalAvailable}`)
+  } catch (e) {
+    cdkError.value = (e as Error).message
+  } finally {
+    busy.value = false
+  }
+}
+
+async function removeCdkCode(item: CdkPoolItem) {
+  if (busy.value || item.status !== 'available') return
+  busy.value = true
+  cdkError.value = ''
+  try {
+    await api(`/admin/cdk-pool/${item.id}/delete`, {})
+    await Promise.all([loadCdkPool(), loadAll(true)])
+    toast.success('已删除未使用的卡密')
+  } catch (e) {
+    cdkError.value = (e as Error).message
   } finally {
     busy.value = false
   }
@@ -882,7 +1224,7 @@ function exportCsv() {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `XBuding-Orders-${new Date().toISOString().slice(0, 10)}.csv`
+  a.download = `BXK-Orders-${new Date().toISOString().slice(0, 10)}.csv`
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
@@ -957,7 +1299,7 @@ onUnmounted(() => {
       <RouterLink to="/" class="sidebar-workspace" title="点击在新视图打开前台商城">
         <BrandMark :size="30" />
         <div class="ws-copy">
-          <strong>XBuding</strong>
+          <strong>巴小卡AI小店</strong>
           <small>AI 订阅与供货中心</small>
         </div>
         <ChevronsUpDown :size="14" class="ws-chev" />
@@ -1052,7 +1394,7 @@ onUnmounted(() => {
       <header class="admin-topbar">
         <div class="topbar-left">
           <LayoutDashboard :size="15" style="color: var(--muted)" />
-          <span class="crumb-muted">XBuding 控制台</span>
+          <span class="crumb-muted">巴小卡AI小店 控制台</span>
           <span class="crumb-sep">/</span>
           <strong>{{ active }}</strong>
         </div>
@@ -1343,6 +1685,25 @@ onUnmounted(() => {
 
           <!-- 4. Products & SKU Pricing -->
           <template v-else-if="active === '商品与定价'">
+          <section class="app-panel prod-toolbar-panel">
+            <div class="panel-split-head">
+              <div>
+                <h2 style="margin: 0 0 4px; font-size: 16px">商品发布与自营库存管理</h2>
+                <p style="margin: 0; font-size: 12.5px; color: var(--muted)">
+                  当前共 <strong>{{ products.length }}</strong> 款商品（自营 <strong>{{ manualProductCount }}</strong> 款 · 本地可用卡密 <strong>{{ totalCdkAvailable }}</strong> 条）。支持发布多规格 AI 订阅、配置买家充值资料表单及本地卡密自动秒发。
+                </p>
+              </div>
+              <div class="inline-btns">
+                <button type="button" class="app-btn secondary sm" :disabled="!products.length" @click="openCdkPool()">
+                  <KeyRound :size="14" />管理卡密库存池
+                </button>
+                <button type="button" class="app-btn sm" @click="openCreateProduct('chatgpt')">
+                  <Plus :size="14" />发布新商品
+                </button>
+              </div>
+            </div>
+          </section>
+
           <section class="app-panel pricing-panel">
             <div class="panel-split-head">
               <div>
@@ -1442,9 +1803,19 @@ onUnmounted(() => {
                 <img :src="p.logo" :alt="p.name" referrerpolicy="no-referrer" />
                 <div style="flex: 1">
                   <h3>{{ p.name }}</h3>
-                  <small class="tabular">上游 ID #{{ p.upstreamProductId || '—' }} · {{ p.category }} · 上游状态 {{ p.upstreamStatus }}</small>
+                  <small class="tabular">
+                    <template v-if="p.source === 'manual'">
+                      自营 #{{ p.upstreamProductId || p.id }} · {{ p.category }} · {{ p.fulfillmentMode === 'cdk' ? '卡密自动秒发' : '人工代充交付' }}
+                    </template>
+                    <template v-else>
+                      编号 #{{ p.upstreamProductId || '—' }} · {{ p.category }} · 状态 {{ p.upstreamStatus }}
+                    </template>
+                  </small>
                 </div>
                 <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">
+                  <span v-if="p.source === 'manual'" class="app-badge info">
+                    {{ p.fulfillmentMode === 'cdk' ? '自营 · 卡密池' : '自营 · 人工' }}
+                  </span>
                   <span v-if="p.externalShopUrl || p.packages.some(k => k.externalShopUrl)" class="app-badge info">
                     16688 专属链接
                   </span>
@@ -1462,7 +1833,7 @@ onUnmounted(() => {
                           ? '仅浏览'
                           : p.upstreamStatus === 'on_sale'
                             ? '在售'
-                            : `上游暂停 (${p.upstreamStatus})`
+                            : `暂停 (${p.upstreamStatus})`
                     }}
                   </span>
                 </div>
@@ -1472,16 +1843,38 @@ onUnmounted(() => {
                 <div v-for="k in p.packages" :key="k.id" class="sku-admin-row tabular">
                   <span class="sku-name">
                     {{ k.name }}
-                    <small>{{ p.upstreamStatus === 'on_sale' ? `(库存 ${k.stock})` : `(上游暂停 · 缓存 ${k.stock})` }}</small>
+                    <small v-if="p.source === 'manual' && p.fulfillmentMode === 'cdk'">
+                      (卡密库存 {{ k.cdkPoolAvailable ?? 0 }} · 已发 {{ k.cdkPoolUsed ?? 0 }})
+                    </small>
+                    <small v-else-if="p.source === 'manual'">
+                      (库存 {{ k.stock }}<template v-if="(k.cdkPoolAvailable ?? 0) > 0"> · 备货卡密 {{ k.cdkPoolAvailable }}</template>)
+                    </small>
+                    <small v-else>
+                      {{ p.upstreamStatus === 'on_sale' ? `(库存 ${k.stock})` : `(暂停 · 缓存 ${k.stock})` }}
+                    </small>
                   </span>
-                  <span>经销成本 ¥{{ money(k.dealerPriceCents) }}</span>
+                  <span>成本 ¥{{ money(k.dealerPriceCents) }}</span>
                   <span>零售 {{ k.price != null ? '¥' + money(k.price) : '待定' }}</span>
                   <span>代理 {{ k.agentPrice != null ? '¥' + money(k.agentPrice) : '待定' }}</span>
                 </div>
               </div>
 
-              <div style="display: flex; justify-content: flex-end; margin-top: 10px">
-                <button type="button" class="app-btn secondary sm" @click="openEditProduct(p)">编辑定价与服务规则</button>
+              <div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 10px">
+                <button type="button" class="app-btn secondary sm" @click="openCdkPool(p)">
+                  <KeyRound :size="13" />管理卡密
+                </button>
+                <button type="button" class="app-btn secondary sm" @click="openEditProduct(p)">
+                  {{ p.source === 'manual' ? '编辑商品与规格' : '编辑定价与服务规则' }}
+                </button>
+                <button
+                  v-if="p.source === 'manual' || (p.id === 'p-2001' && p.listingOnly)"
+                  type="button"
+                  class="app-btn danger-ghost sm"
+                  :disabled="busy"
+                  @click="deleteProduct(p)"
+                >
+                  <Trash2 :size="13" />删除
+                </button>
               </div>
             </article>
           </section>
@@ -2069,11 +2462,23 @@ onUnmounted(() => {
       </NDrawerContent>
     </NDrawer>
 
-    <!-- Product Pricing Drawer -->
-    <NDrawer v-model:show="prodDrawer" :width="'min(500px, 100vw)'" placement="right">
-      <NDrawerContent title="商品规格定价与服务规则" closable>
+    <!-- Product Create / Edit Drawer -->
+    <NDrawer v-model:show="prodDrawer" :width="'min(620px, 100vw)'" placement="right">
+      <NDrawerContent :title="prodDrawerMode === 'create' ? '发布新商品' : isEditingManual ? '编辑自营商品与规格' : '商品规格定价与服务规则'" closable>
         <template v-if="editingProd">
           <div style="display: flex; flex-direction: column; gap: 12px">
+            <!-- Quick AI Templates (Create Mode) -->
+            <div v-if="prodDrawerMode === 'create'" class="drawer-box">
+              <small style="display: block; margin-bottom: 6px; color: var(--muted)">快速套用 AI 订阅模板（可任意修改）</small>
+              <div class="preset-chip-row">
+                <button type="button" class="preset-chip" @click="applyProductPreset('chatgpt')">ChatGPT</button>
+                <button type="button" class="preset-chip" @click="applyProductPreset('claude')">Claude</button>
+                <button type="button" class="preset-chip" @click="applyProductPreset('gemini')">Gemini</button>
+                <button type="button" class="preset-chip" @click="applyProductPreset('grok')">Grok</button>
+                <button type="button" class="preset-chip" @click="applyProductPreset('blank')">空白自定义</button>
+              </div>
+            </div>
+
             <label class="switch-line">
               <span>在商城公开展示</span>
               <NSwitch v-model:value="editingProd.active" />
@@ -2085,8 +2490,8 @@ onUnmounted(() => {
 
             <div class="drawer-box" style="display: grid; grid-template-columns: 1fr 140px; gap: 10px">
               <div>
-                <small style="display: block; margin-bottom: 4px">商城展示名称</small>
-                <NInput v-model:value="editingProd.name" placeholder="商品名称" />
+                <small style="display: block; margin-bottom: 4px">商城展示名称 *</small>
+                <NInput v-model:value="editingProd.name" placeholder="如：ChatGPT Plus / Pro 官方会员直充" />
               </div>
               <div>
                 <small style="display: block; margin-bottom: 4px">排序权重（小靠前）</small>
@@ -2102,25 +2507,151 @@ onUnmounted(() => {
               </div>
             </div>
 
+            <!-- Manual-only Product Details -->
+            <template v-if="isEditingManual">
+              <div class="drawer-box" style="display: flex; flex-direction: column; gap: 10px">
+                <strong>商品基础信息与交付模式</strong>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+                  <div>
+                    <small style="display: block; margin-bottom: 4px">商品分类 *</small>
+                    <NInput v-model:value="editingProd.category" placeholder="输入或点选下方分类" />
+                    <div class="preset-chip-row" style="margin-top: 6px">
+                      <button
+                        v-for="cat in existingCategoryOptions.slice(0, 6)"
+                        :key="cat"
+                        type="button"
+                        class="preset-chip sm"
+                        :class="{ active: editingProd.category === cat }"
+                        @click="editingProd!.category = cat"
+                      >
+                        {{ cat }}
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <small style="display: block; margin-bottom: 4px">品牌 / 服务商</small>
+                    <NInput v-model:value="editingProd.provider" placeholder="如：OpenAI / Anthropic" />
+                    <small style="display: block; margin: 8px 0 4px">计量单位 / 起购 / 限购</small>
+                    <div style="display: grid; grid-template-columns: 64px 1fr 1fr; gap: 6px">
+                      <NInput v-model:value="editingProd.unitName" placeholder="份" />
+                      <NInputNumber v-model:value="editingProd.onceMinCount" :min="1" :max="99" :precision="0" placeholder="起购" />
+                      <NInputNumber v-model:value="editingProd.onceMaxCount" :min="0" :max="99" :precision="0" placeholder="限购" />
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <small style="display: block; margin-bottom: 4px">商品图标（点选内置或填 HTTPS 图片链接）</small>
+                  <div class="logo-picker-row">
+                    <button
+                      v-for="item in BRAND_LOGO_PRESETS"
+                      :key="item.value"
+                      type="button"
+                      class="logo-pick-btn"
+                      :class="{ active: editingProd.logo === item.value }"
+                      :title="item.label"
+                      @click="editingProd!.logo = item.value"
+                    >
+                      <img :src="item.value" :alt="item.label" />
+                      <span>{{ item.label.split(' ')[0] }}</span>
+                    </button>
+                  </div>
+                  <NInput v-model:value="editingProd.logo" style="margin-top: 6px" placeholder="/brands/openai.svg 或 https://..." />
+                </div>
+
+                <div>
+                  <small style="display: block; margin-bottom: 4px">商品副标题 / 卖点一句话</small>
+                  <NInput v-model:value="editingProd.subtitle" placeholder="简短介绍交付方式与优势" />
+                </div>
+
+                <div>
+                  <small style="display: block; margin-bottom: 4px">商品详情说明</small>
+                  <NInput v-model:value="editingProd.description" type="textarea" :rows="3" placeholder="详细介绍商品权益、使用说明及注意事项…" />
+                </div>
+
+                <div>
+                  <small style="display: block; margin-bottom: 6px">发货方式</small>
+                  <div class="sw-segmented">
+                    <button
+                      type="button"
+                      :class="{ active: editingProd.fulfillmentMode === 'cdk' }"
+                      @click="editingProd!.fulfillmentMode = 'cdk'"
+                    >
+                      本地卡密自动秒发 (CDK)
+                    </button>
+                    <button
+                      type="button"
+                      :class="{ active: editingProd.fulfillmentMode !== 'cdk' }"
+                      @click="editingProd!.fulfillmentMode = 'manual'"
+                    >
+                      人工代充 / 手动发货
+                    </button>
+                  </div>
+                  <small style="display: block; margin-top: 4px; color: var(--muted)">
+                    {{
+                      editingProd.fulfillmentMode === 'cdk'
+                        ? '可售库存自动同步本地卡密池剩余数量；买家付款后系统秒发卡密并发送发货邮件。'
+                        : '可售库存按下方规格库存数控制；买家付款后订单进入后台待处理列表，处理完点「确认交付」。'
+                    }}
+                  </small>
+                </div>
+              </div>
+
+              <!-- Dynamic Buyer Info Fields -->
+              <div class="drawer-box">
+                <div class="panel-split-head" style="margin-bottom: 8px">
+                  <div>
+                    <strong>买家下单需填写的充值资料</strong>
+                    <small style="display: block; color: var(--muted)">如发卡密可保持关闭；如代充需收集邮箱或凭证可添加字段</small>
+                  </div>
+                  <NSwitch v-model:value="editingProd.needBuyerInfo" />
+                </div>
+                <template v-if="editingProd.needBuyerInfo">
+                  <div class="preset-chip-row" style="margin-bottom: 8px">
+                    <button type="button" class="preset-chip sm" @click="addBuyerField('email')">+ 账号邮箱</button>
+                    <button type="button" class="preset-chip sm" @click="addBuyerField('session')">+ Session 凭证</button>
+                    <button type="button" class="preset-chip sm" @click="addBuyerField('text')">+ 自定义字段</button>
+                  </div>
+                  <div v-if="!editingProd.buyerInfoConfig?.length" style="font-size: 12px; color: var(--muted)">
+                    尚未添加资料字段，点击上方按钮添加。
+                  </div>
+                  <div v-for="(f, idx) in editingProd.buyerInfoConfig" :key="idx" class="buyer-field-row">
+                    <NInput v-model:value="f.field_name" placeholder="字段名称（如：账号邮箱）" />
+                    <NSelect
+                      v-model:value="f.field_type"
+                      :options="[
+                        { label: '文本', value: 'text' },
+                        { label: '邮箱', value: 'email' },
+                        { label: '链接', value: 'link' },
+                        { label: '数字', value: 'number' },
+                      ]"
+                    />
+                    <NInput v-model:value="f.placeholder" placeholder="输入提示文案" />
+                    <button type="button" class="app-btn danger-ghost sm" @click="removeBuyerField(idx)">删</button>
+                  </div>
+                </template>
+              </div>
+            </template>
+
             <div class="drawer-box">
               <div class="panel-split-head" style="margin-bottom: 6px">
-                <strong>1688 合作店铺商品链接与同步售价（微信扫码跳转）</strong>
-                <small style="color: var(--muted)">选填 · 留空回退全站店铺</small>
+                <strong>外部店铺跳转链接与同步售价（选填）</strong>
+                <small style="color: var(--muted)">留空则走本站直接收款</small>
               </div>
               <div style="display: grid; grid-template-columns: 1fr 140px; gap: 10px">
                 <div>
-                  <small style="display: block; margin-bottom: 4px">1688 商品链接</small>
+                  <small style="display: block; margin-bottom: 4px">商品专属跳转链接</small>
                   <NInput
-                    :value="editingProd.externalShopUrl ?? ''"
+                    :value="editingProd!.externalShopUrl ?? ''"
                     clearable
                     :placeholder="ITEM_URL_PLACEHOLDER"
                     @update:value="(v: string) => (editingProd!.externalShopUrl = v)"
                   />
                 </div>
                 <div>
-                  <small style="display: block; margin-bottom: 4px">1688 同步售价（元）</small>
+                  <small style="display: block; margin-bottom: 4px">同步售价（元）</small>
                   <NInputNumber
-                    :value="editingProd.externalShopPrice == null ? null : editingProd.externalShopPrice / 100"
+                    :value="editingProd!.externalShopPrice == null ? null : editingProd!.externalShopPrice / 100"
                     :min="0.01"
                     :precision="2"
                     clearable
@@ -2131,14 +2662,60 @@ onUnmounted(() => {
               </div>
             </div>
 
-            <div v-for="k in editingProd.packages" :key="k.id" class="drawer-box">
+            <!-- Multi-SKU List -->
+            <div class="panel-split-head" style="margin-top: 2px">
+              <strong>商品规格与定价（共 {{ editingProd!.packages.length }} 个）</strong>
+              <button v-if="isEditingManual" type="button" class="app-btn secondary sm" @click="addManualSku">
+                <Plus :size="13" />添加规格
+              </button>
+            </div>
+
+            <div v-for="(k, idx) in editingProd!.packages" :key="k.id || idx" class="drawer-box">
               <div class="panel-split-head">
-                <strong>{{ k.name }}</strong>
-                <small class="tabular" style="color: var(--accent)">经销底价 ¥{{ money(k.dealerPriceCents) }}</small>
+                <template v-if="isEditingManual">
+                  <NInput v-model:value="k.name" style="flex: 1; margin-right: 8px" placeholder="规格名称（如：Plus 月度会员）" />
+                  <button
+                    v-if="editingProd!.packages.length > 1"
+                    type="button"
+                    class="app-btn danger-ghost sm"
+                    @click="removeManualSku(idx)"
+                  >
+                    <Trash2 :size="13" />
+                  </button>
+                </template>
+                <template v-else>
+                  <strong>{{ k.name }}</strong>
+                  <small class="tabular" style="color: var(--accent)">进货底价 ¥{{ money(k.dealerPriceCents) }}</small>
+                </template>
               </div>
               <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px">
+                <div v-if="isEditingManual">
+                  <small style="display: block; margin-bottom: 4px">进货成本价（元，可填 0）</small>
+                  <NInputNumber
+                    :value="(k.dealerPriceCents ?? 0) / 100"
+                    :min="0"
+                    :precision="2"
+                    @update:value="v => k.dealerPriceCents = v == null ? 0 : Math.round(v * 100)"
+                  />
+                </div>
+                <div v-if="isEditingManual">
+                  <small style="display: block; margin-bottom: 4px">
+                    {{ editingProd!.fulfillmentMode === 'cdk' ? '卡密池实时库存' : '可售库存数' }}
+                  </small>
+                  <NInputNumber
+                    v-if="editingProd!.fulfillmentMode !== 'cdk'"
+                    :value="k.stock ?? 0"
+                    :min="0"
+                    :max="999999"
+                    :precision="0"
+                    @update:value="v => k.stock = v == null ? 0 : Math.round(v)"
+                  />
+                  <div v-else class="cdk-stock-pill tabular">
+                    当前可用 {{ k.cdkPoolAvailable ?? 0 }} 条（发布后点「管理卡密」导入）
+                  </div>
+                </div>
                 <div>
-                  <small style="display: block; margin-bottom: 4px">零售价（元）</small>
+                  <small style="display: block; margin-bottom: 4px">零售价（元）*</small>
                   <NInputNumber
                     :value="k.price == null ? null : k.price / 100"
                     :min="0.01"
@@ -2148,26 +2725,27 @@ onUnmounted(() => {
                   />
                 </div>
                 <div>
-                  <small style="display: block; margin-bottom: 4px">代理供货价（元）</small>
+                  <small style="display: block; margin-bottom: 4px">代理供货价（元，选填）</small>
                   <NInputNumber
                     :value="k.agentPrice == null ? null : k.agentPrice / 100"
                     :min="0.01"
                     :precision="2"
+                    clearable
                     placeholder="待定"
                     @update:value="v => k.agentPrice = v == null ? null : Math.round(v * 100)"
                   />
                 </div>
                 <div>
                   <small style="display: block; margin-bottom: 4px">服务周期文案</small>
-                  <NInput v-model:value="k.duration" />
+                  <NInput v-model:value="k.duration" placeholder="如：1 个月" />
                 </div>
                 <div>
                   <small style="display: block; margin-bottom: 4px">适用地区</small>
-                  <NInput v-model:value="k.region" />
+                  <NInput v-model:value="k.region" placeholder="如：全球通用" />
                 </div>
                 <div style="grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 140px; gap: 10px">
                   <div>
-                    <small style="display: block; margin-bottom: 4px">规格专属 1688 链接（选填）</small>
+                    <small style="display: block; margin-bottom: 4px">规格专属外部链接（选填）</small>
                     <NInput
                       :value="k.externalShopUrl ?? ''"
                       clearable
@@ -2176,7 +2754,7 @@ onUnmounted(() => {
                     />
                   </div>
                   <div>
-                    <small style="display: block; margin-bottom: 4px">规格 1688 售价（元）</small>
+                    <small style="display: block; margin-bottom: 4px">外部同步售价（元）</small>
                     <NInputNumber
                       :value="k.externalShopPrice == null ? null : k.externalShopPrice / 100"
                       :min="0.01"
@@ -2190,21 +2768,128 @@ onUnmounted(() => {
               </div>
             </div>
 
-            <div v-if="editingProd.salesPolicy" class="drawer-box">
+            <div v-if="editingProd!.salesPolicy" class="drawer-box">
               <strong>购买须知与质保文案</strong>
               <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 8px">
-                <NInput v-model:value="editingProd.salesPolicy.accountRequirements" type="textarea" :rows="2" placeholder="账号与资料要求" />
-                <NInput v-model:value="editingProd.salesPolicy.warrantySummary" type="textarea" :rows="2" placeholder="售后与退换规则" />
-                <NInput v-model:value="editingProd.salesPolicy.deliverySla" placeholder="交付时效说明" />
+                <NInput v-model:value="editingProd!.salesPolicy.accountRequirements" type="textarea" :rows="2" placeholder="账号与资料要求" />
+                <NInput v-model:value="editingProd!.salesPolicy.warrantySummary" type="textarea" :rows="2" placeholder="售后与退换规则" />
+                <NInput v-model:value="editingProd!.salesPolicy.deliverySla" placeholder="交付时效说明" />
               </div>
             </div>
 
             <p v-if="drawerError" class="app-error" role="alert">{{ drawerError }}</p>
             <button type="button" class="app-btn full-width" :disabled="busy" @click="saveProduct">
-              {{ busy ? '正在保存…' : '核验身份并保存商品配置' }}
+              {{ busy ? '正在保存…' : prodDrawerMode === 'create' ? '核验身份并发布商品' : '核验身份并保存商品配置' }}
             </button>
           </div>
         </template>
+      </NDrawerContent>
+    </NDrawer>
+
+    <!-- Local CDK Inventory Pool Drawer -->
+    <NDrawer v-model:show="cdkDrawer" :width="'min(620px, 100vw)'" placement="right">
+      <NDrawerContent title="本地卡密库存池管理" closable>
+        <div style="display: flex; flex-direction: column; gap: 12px">
+          <div class="drawer-box" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+            <div>
+              <small style="display: block; margin-bottom: 4px">选择商品</small>
+              <NSelect
+                :value="cdkProductId"
+                :options="products.map(p => ({ label: p.name, value: p.id }))"
+                placeholder="请选择商品"
+                @update:value="onCdkProductChange"
+              />
+            </div>
+            <div>
+              <small style="display: block; margin-bottom: 4px">选择规格 (SKU)</small>
+              <NSelect
+                :value="cdkSkuKey"
+                :options="cdkSkuOptions"
+                placeholder="请选择规格"
+                @update:value="(v: string) => { cdkSkuKey = v; loadCdkPool() }"
+              />
+            </div>
+          </div>
+
+          <div class="drawer-box" style="display: flex; flex-direction: column; gap: 8px">
+            <div class="panel-split-head">
+              <strong>批量导入卡密（每行一条，自动去重）</strong>
+              <small style="color: var(--muted)">单次最多 2000 条</small>
+            </div>
+            <NInput
+              v-model:value="cdkCodesText"
+              type="textarea"
+              :rows="5"
+              placeholder="一行粘贴一条卡密 / 兑换码 / 账号信息，例如：&#10;CDK-XXXX-YYYY-0001&#10;CDK-XXXX-YYYY-0002"
+            />
+            <div style="display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center">
+              <NInput v-model:value="cdkNote" placeholder="批次备注（选填，如：12月补货）" />
+              <button
+                type="button"
+                class="app-btn sm"
+                :disabled="busy || !cdkProductId || !cdkSkuKey || !cdkCodesText.trim()"
+                @click="importCdks"
+              >
+                <Plus :size="13" />{{ busy ? '导入中…' : '核验身份并导入' }}
+              </button>
+            </div>
+          </div>
+
+          <p v-if="cdkError" class="app-error" role="alert">{{ cdkError }}</p>
+
+          <div v-if="cdkSummary.length" class="drawer-box">
+            <strong style="display: block; margin-bottom: 8px">库存汇总</strong>
+            <div class="cdk-summary-grid tabular">
+              <div v-for="s in cdkSummary" :key="s.productId + s.skuKey" class="cdk-summary-item">
+                <span>{{ s.productName }} · {{ s.skuName }}</span>
+                <span>可用 <strong style="color: var(--positive-ink)">{{ s.available }}</strong> / 已发 {{ s.used }}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="drawer-box">
+            <div class="panel-split-head" style="margin-bottom: 8px">
+              <strong>卡密明细（{{ cdkItems.length }} 条）</strong>
+              <button type="button" class="app-btn secondary sm" :disabled="cdkLoading" @click="loadCdkPool">
+                <RefreshCw :size="12" />刷新
+              </button>
+            </div>
+            <p v-if="cdkLoading" style="font-size: 12.5px; color: var(--muted); margin: 0">正在加载…</p>
+            <p v-else-if="!cdkItems.length" style="font-size: 12.5px; color: var(--muted); margin: 0">当前筛选条件下暂无卡密，可在上方批量粘贴导入。</p>
+            <div v-else class="cdk-list">
+              <div v-for="item in cdkItems" :key="item.id" class="cdk-row tabular">
+                <div style="min-width: 0; flex: 1">
+                  <div class="cdk-code-line">
+                    <span class="app-badge" :class="item.status === 'available' ? 'positive' : ''">
+                      {{ item.status === 'available' ? '可用' : '已发放' }}
+                    </span>
+                    <code class="cdk-code-val">{{ item.code }}</code>
+                  </div>
+                  <small style="color: var(--muted)">
+                    {{ item.skuName }}
+                    <template v-if="item.note"> · {{ item.note }}</template>
+                    <template v-if="item.orderId"> · 订单 {{ item.orderId }}</template>
+                    · {{ date(item.usedAt || item.createdAt) }}
+                  </small>
+                </div>
+                <div style="display: flex; gap: 6px; align-items: center">
+                  <button type="button" class="app-btn secondary sm" @click="copyAdminText(item.code)">
+                    <Copy :size="12" />
+                  </button>
+                  <button
+                    v-if="item.status === 'available'"
+                    type="button"
+                    class="app-btn danger-ghost sm"
+                    :disabled="busy"
+                    @click="removeCdkCode(item)"
+                  >
+                    <Trash2 :size="12" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </NDrawerContent>
     </NDrawer>
   </div>
@@ -3124,6 +3809,128 @@ onUnmounted(() => {
 .mini-copy-btn:hover {
   border-color: var(--accent-border);
   color: var(--ink);
+}
+.prod-toolbar-panel {
+  margin-bottom: 14px;
+}
+.preset-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.preset-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--card);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 560;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+.preset-chip.sm {
+  padding: 2px 8px;
+  font-size: 11.5px;
+}
+.preset-chip:hover,
+.preset-chip.active {
+  border-color: var(--accent-border);
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+.logo-picker-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.logo-pick-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--ink-2);
+  font-size: 12px;
+  cursor: pointer;
+}
+.logo-pick-btn img {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+.logo-pick-btn.active,
+.logo-pick-btn:hover {
+  border-color: var(--accent-border);
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+.buyer-field-row {
+  display: grid;
+  grid-template-columns: 1fr 90px 1fr auto;
+  gap: 6px;
+  align-items: center;
+  margin-top: 6px;
+}
+.cdk-stock-pill {
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px dashed var(--border-strong);
+  font-size: 12px;
+  color: var(--muted);
+}
+.cdk-summary-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cdk-summary-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 12.5px;
+}
+.cdk-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+.cdk-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--card-subtle);
+}
+.cdk-code-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+.cdk-code-val {
+  font-size: 12.5px;
+  color: var(--ink);
+  word-break: break-all;
+}
+.app-btn.danger-ghost {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--danger-ink, #c93b3b);
+}
+.app-btn.danger-ghost:hover {
+  border-color: rgba(201, 59, 59, 0.45);
+  background: rgba(201, 59, 59, 0.08);
 }
 
 @media (max-width: 980px) {

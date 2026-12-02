@@ -1,9 +1,9 @@
-const SITE_NAME = 'XBuding AI 订阅代充'
-const DEFAULT_TITLE = 'XBuding · ChatGPT Plus / Claude Pro / Gemini / Grok 官方正规代充商城'
+const SITE_NAME = '巴小卡AI小店 AI 订阅代充'
+const DEFAULT_TITLE = '巴小卡AI小店 · ChatGPT Plus / Claude Pro / Gemini / Grok 官方正规代充商城'
 const DEFAULT_DESC =
-  'XBuding AI 订阅代充商城：支持 ChatGPT Plus / Pro、Claude Pro / Max、Google Gemini、SuperGrok 官方正规免密直充与 CDK 自助秒充，支持 USDT / USDC / 支付宝 / 微信扫码，免注册随时查单。'
+  '巴小卡AI小店 AI 订阅代充商城：支持 ChatGPT Plus / Pro、Claude Pro / Max、Google Gemini、SuperGrok 官方正规免密直充与 CDK 自助秒充，支持 USDT / USDC / 支付宝 / 微信扫码，免注册随时查单。'
 const DEFAULT_KEYWORDS =
-  'ChatGPT Plus代充,ChatGPT Pro充值,Claude Pro代充,Claude Max订阅,Gemini Advanced代充,SuperGrok会员,AI会员充值,Session免密直充,CDK自助秒充,XBuding'
+  'ChatGPT Plus代充,ChatGPT Pro充值,Claude Pro代充,Claude Max订阅,Gemini Advanced代充,SuperGrok会员,AI会员充值,Session免密直充,CDK自助秒充,巴小卡AI小店'
 
 function escapeHtml(raw) {
   return String(raw ?? '')
@@ -38,7 +38,7 @@ function inferBrandName(product) {
   if (s.includes('anthropic') || s.includes('claude')) return 'Anthropic'
   if (s.includes('gemini') || s.includes('google')) return 'Google'
   if (s.includes('grok') || s.includes('xai')) return 'xAI'
-  return product?.provider || 'XBuding'
+  return product?.provider || '巴小卡AI小店'
 }
 
 function productPriceStats(product) {
@@ -184,7 +184,7 @@ function buildHomeJsonLd(base, products) {
       {
         '@type': 'Organization',
         '@id': `${base}/#organization`,
-        name: 'XBuding',
+        name: '巴小卡AI小店',
         url: `${base}/`,
         logo: `${base}/apple-touch-icon.png`,
         contactPoint: {
@@ -248,7 +248,7 @@ function buildProductJsonLd(base, product, canonicalPath) {
                 highPrice: formatYuan(stats.maxCents),
                 offerCount: stats.offerCount,
                 availability: stats.inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
-                seller: { '@type': 'Organization', name: 'XBuding' },
+                seller: { '@type': 'Organization', name: '巴小卡AI小店' },
               },
             }
           : {}),
@@ -293,8 +293,8 @@ function buildAgentJsonLd(base) {
       },
       {
         '@type': 'Service',
-        name: 'XBuding AI 订阅一级代理与独立分店供货系统',
-        provider: { '@type': 'Organization', name: 'XBuding', url: `${base}/` },
+        name: '巴小卡AI小店 AI 订阅一级代理与独立分店供货系统',
+        provider: { '@type': 'Organization', name: '巴小卡AI小店', url: `${base}/` },
         serviceType: 'AI 会员代充批发与分销系统',
         description: '公开全站 ChatGPT Plus / Pro、Claude、Gemini、SuperGrok 代理采购底价，支付 5 USDT 自动秒开一级代理资格并支持免费开设独立品牌分店。',
         url: `${base}/agent`,
@@ -317,7 +317,7 @@ function buildSemanticAppShell(routeInfo, snapshot) {
       })
       .join('')
     return `<main class="xb-seo-shell">
-      <h1>XBuding · AI 订阅官方正规代充商城</h1>
+      <h1>巴小卡AI小店 · AI 订阅官方正规代充商城</h1>
       <p>官方正规直充，全程零密码接触。支持 ChatGPT Plus / Pro、Claude Pro / Max、Google Gemini、SuperGrok 免密代充与 1 分钟 CDK 自助秒充，免注册即可凭邮箱与查单密码提取卡密。</p>
       <nav aria-label="快捷入口"><a href="/">选购商品</a> · <a href="/agent">一级代理价目表</a> · <a href="/help">充值教程与售后说明</a> · <a href="/orders">免登录查单</a></nav>
       <h2>热门 AI 会员订阅规格</h2>
@@ -332,7 +332,7 @@ function buildSemanticAppShell(routeInfo, snapshot) {
       .map(k => `<li>${escapeHtml(k.name)}${k.price != null ? ` — ¥${formatYuan(k.price)}` : ''}（${(k.stock || 0) > 0 ? '现货秒发' : '补货中'}）</li>`)
       .join('')
     return `<main class="xb-seo-shell">
-      <nav aria-label="面包屑"><a href="/">XBuding 订阅商城</a> / <span>${escapeHtml(p.name)}</span></nav>
+      <nav aria-label="面包屑"><a href="/">巴小卡AI小店 订阅商城</a> / <span>${escapeHtml(p.name)}</span></nav>
       <h1>${escapeHtml(p.name)}</h1>
       <p>${escapeHtml(p.subtitle || p.description || '官方正规渠道直充，全程零密码接触，自动发放充值卡密。')}</p>
       ${stats.minCents != null ? `<p>实时优惠价：<strong>¥${formatYuan(stats.minCents)}</strong> 起</p>` : ''}
@@ -344,7 +344,7 @@ function buildSemanticAppShell(routeInfo, snapshot) {
 
   if (routeInfo.kind === 'agent') {
     return `<main class="xb-seo-shell">
-      <h1>XBuding 一级代理合作与全站供货价目表</h1>
+      <h1>巴小卡AI小店 一级代理合作与全站供货价目表</h1>
       <p>无需登录即可公开查阅全站 ChatGPT Plus / Pro、Claude Max、Gemini、SuperGrok 一级代理拿货底价。链上支付 5 USDT 开通费自动秒开代理权限，并可免费创建独立品牌分店自动赚取差价。</p>
       <p><a href="/">返回订阅商城</a> · <a href="/help">代充流程说明</a></p>
     </main>`
@@ -361,7 +361,7 @@ function buildSemanticAppShell(routeInfo, snapshot) {
 
   if (routeInfo.kind === 'shop' && routeInfo.shop) {
     return `<main class="xb-seo-shell">
-      <h1>${escapeHtml(routeInfo.shop.name)} · XBuding 认证分店</h1>
+      <h1>${escapeHtml(routeInfo.shop.name)} · 巴小卡AI小店 认证分店</h1>
       <p>${escapeHtml(routeInfo.shop.description || '官方供货网关自动履约，全程零密码接触，免注册查单提卡。')}</p>
     </main>`
   }
@@ -398,7 +398,7 @@ export function resolveSeoRoute(pathname, origin = 'https://www.bxkaishop.com', 
       return {
         statusCode: 404,
         kind: 'notfound',
-        title: '商品不存在或已下架 · XBuding',
+        title: '商品不存在或已下架 · 巴小卡AI小店',
         description: DEFAULT_DESC,
         keywords: DEFAULT_KEYWORDS,
         canonicalUrl: `${base}/`,
@@ -416,9 +416,9 @@ export function resolveSeoRoute(pathname, origin = 'https://www.bxkaishop.com', 
       statusCode: 200,
       kind: 'product',
       product: prod,
-      title: `${prod.name} · XBuding 官方代充`,
+      title: `${prod.name} · 巴小卡AI小店 官方代充`,
       description: desc,
-      keywords: `${prod.name},${inferBrandName(prod)}代充,${prod.category || 'AI会员充值'},免密直充,XBuding`,
+      keywords: `${prod.name},${inferBrandName(prod)}代充,${prod.category || 'AI会员充值'},免密直充,巴小卡AI小店`,
       canonicalUrl: `${base}${canonicalPath}`,
       ogType: 'product',
       noindex: false,
@@ -431,9 +431,9 @@ export function resolveSeoRoute(pathname, origin = 'https://www.bxkaishop.com', 
     return {
       statusCode: 200,
       kind: 'agent',
-      title: 'AI 订阅一级代理与全站供货价目表 · XBuding',
-      description: '免登录实时查看 XBuding 全站 ChatGPT Plus / Pro、Claude、Gemini、SuperGrok 一级代理供货底价，5 USDT 链上自动秒开代理资格并免费开设独立品牌分店。',
-      keywords: 'ChatGPT代充代理,AI会员货源,Claude代理供货价,ChatGPT Plus批发,XBuding代理',
+      title: 'AI 订阅一级代理与全站供货价目表 · 巴小卡AI小店',
+      description: '免登录实时查看 巴小卡AI小店 全站 ChatGPT Plus / Pro、Claude、Gemini、SuperGrok 一级代理供货底价，5 USDT 链上自动秒开代理资格并免费开设独立品牌分店。',
+      keywords: 'ChatGPT代充代理,AI会员货源,Claude代理供货价,ChatGPT Plus批发,巴小卡AI小店代理',
       canonicalUrl: `${base}/agent`,
       ogType: 'website',
       noindex: false,
@@ -446,9 +446,9 @@ export function resolveSeoRoute(pathname, origin = 'https://www.bxkaishop.com', 
     return {
       statusCode: 200,
       kind: 'help',
-      title: 'AI 会员免密充值教程与售后质保说明 · XBuding',
+      title: 'AI 会员免密充值教程与售后质保说明 · 巴小卡AI小店',
       description: '详解 ChatGPT Plus / Pro Session 免密获取与 CDK 兑换码 1 分钟自助秒充步骤、Claude / Gemini / Grok 充值须知及质保退换政策。',
-      keywords: 'ChatGPT充值教程,ChatGPT Session获取,CDK兑换码怎么用,Claude代充教程,XBuding帮助',
+      keywords: 'ChatGPT充值教程,ChatGPT Session获取,CDK兑换码怎么用,Claude代充教程,巴小卡AI小店帮助',
       canonicalUrl: `${base}/help`,
       ogType: 'website',
       noindex: false,
@@ -462,10 +462,10 @@ export function resolveSeoRoute(pathname, origin = 'https://www.bxkaishop.com', 
     return {
       statusCode: 200,
       kind: 'legal',
-      title: `${isTerms ? '服务条款' : '隐私政策'} · XBuding`,
+      title: `${isTerms ? '服务条款' : '隐私政策'} · 巴小卡AI小店`,
       description: isTerms
-        ? 'XBuding AI 订阅代充平台服务条款、自动发卡履约规范与退换保障说明。'
-        : 'XBuding 零密码接触安全承诺、充值凭证加密存储与个人隐私保护政策。',
+        ? '巴小卡AI小店 AI 订阅代充平台服务条款、自动发卡履约规范与退换保障说明。'
+        : '巴小卡AI小店 零密码接触安全承诺、充值凭证加密存储与个人隐私保护政策。',
       keywords: DEFAULT_KEYWORDS,
       canonicalUrl: `${base}${cleanPath}`,
       ogType: 'website',
@@ -483,7 +483,7 @@ export function resolveSeoRoute(pathname, origin = 'https://www.bxkaishop.com', 
       return {
         statusCode: 404,
         kind: 'notfound',
-        title: '分店不存在或未开放 · XBuding',
+        title: '分店不存在或未开放 · 巴小卡AI小店',
         description: DEFAULT_DESC,
         keywords: DEFAULT_KEYWORDS,
         canonicalUrl: `${base}/`,
@@ -498,7 +498,7 @@ export function resolveSeoRoute(pathname, origin = 'https://www.bxkaishop.com', 
         return {
           statusCode: 404,
           kind: 'notfound',
-          title: '页面未找到 · XBuding',
+          title: '页面未找到 · 巴小卡AI小店',
           description: DEFAULT_DESC,
           keywords: DEFAULT_KEYWORDS,
           canonicalUrl: `${base}/s/${encodeURIComponent(slug)}`,
@@ -533,7 +533,7 @@ export function resolveSeoRoute(pathname, origin = 'https://www.bxkaishop.com', 
       return {
         statusCode: 404,
         kind: 'notfound',
-        title: '商品不存在 · XBuding',
+        title: '商品不存在 · 巴小卡AI小店',
         description: DEFAULT_DESC,
         keywords: DEFAULT_KEYWORDS,
         canonicalUrl: `${base}/s/${encodeURIComponent(slug)}`,
@@ -548,7 +548,7 @@ export function resolveSeoRoute(pathname, origin = 'https://www.bxkaishop.com', 
       return {
         statusCode: 404,
         kind: 'notfound',
-        title: '商品不存在 · XBuding',
+        title: '商品不存在 · 巴小卡AI小店',
         description: DEFAULT_DESC,
         keywords: DEFAULT_KEYWORDS,
         canonicalUrl: `${base}/s/${encodeURIComponent(slug)}`,
@@ -566,7 +566,7 @@ export function resolveSeoRoute(pathname, origin = 'https://www.bxkaishop.com', 
       kind: prod ? 'product' : 'shop',
       shop,
       product: prod || undefined,
-      title: prod ? `${prod.name} · ${shop.name}` : `${shop.name} · XBuding 认证分店`,
+      title: prod ? `${prod.name} · ${shop.name}` : `${shop.name} · 巴小卡AI小店 认证分店`,
       description: (shop.description || DEFAULT_DESC).slice(0, 200),
       keywords: DEFAULT_KEYWORDS,
       canonicalUrl: `${base}${canonicalPath}`,
@@ -589,7 +589,7 @@ export function resolveSeoRoute(pathname, origin = 'https://www.bxkaishop.com', 
     return {
       statusCode: 200,
       kind: 'private',
-      title: '订单与账户中心 · XBuding',
+      title: '订单与账户中心 · 巴小卡AI小店',
       description: DEFAULT_DESC,
       keywords: DEFAULT_KEYWORDS,
       canonicalUrl: `${base}${cleanPath}`,
@@ -604,7 +604,7 @@ export function resolveSeoRoute(pathname, origin = 'https://www.bxkaishop.com', 
   return {
     statusCode: 404,
     kind: 'notfound',
-    title: '页面未找到 · XBuding',
+    title: '页面未找到 · 巴小卡AI小店',
     description: DEFAULT_DESC,
     keywords: DEFAULT_KEYWORDS,
     canonicalUrl: `${base}/`,
