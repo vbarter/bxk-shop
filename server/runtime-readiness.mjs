@@ -130,7 +130,10 @@ export function assertProductionStartup(report, { env = {} } = {}) {
   // first admin can log in and enroll TOTP. Until then /api/admin/* stays locked (see index.mjs)
   // and live money modes refuse to start.
   if (isProd) {
-    const baseRequired = ['https', 'captcha', 'identities', 'buyer_key', 'mfa_key']
+    const captchaOptional = env.TURNSTILE_MODE === 'disabled' && !wantsLiveMoney
+    const baseRequired = captchaOptional
+      ? ['https', 'identities', 'buyer_key', 'mfa_key']
+      : ['https', 'captcha', 'identities', 'buyer_key', 'mfa_key']
     const failedBase = report.checks.filter(c => baseRequired.includes(c.id) && !c.passed).map(c => c.id)
     if (failedBase.length) {
       throw new Error(`Production startup blocked by security readiness checks: ${failedBase.join(', ')}`)
@@ -138,7 +141,7 @@ export function assertProductionStartup(report, { env = {} } = {}) {
   }
 
   if (isProd && wantsLiveMoney) {
-    const moneyRequired = ['mfa', 'collection', 'admall_credentials', 'budget', 'backup_health']
+    const moneyRequired = ['captcha', 'mfa', 'collection', 'admall_credentials', 'budget', 'backup_health']
     const failedMoney = report.checks.filter(c => moneyRequired.includes(c.id) && !c.passed).map(c => c.id)
     if (failedMoney.length) {
       throw new Error(`Live transaction mode blocked by readiness checks: ${failedMoney.join(', ')}`)

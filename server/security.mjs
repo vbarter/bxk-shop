@@ -11,7 +11,11 @@ const cookieValue = (req, name) => new RegExp(`(?:^|;\\s*)${name}=([a-f0-9]{64})
 
 export function securityConfig(env = process.env, testMode = true, origin = 'http://127.0.0.1:5190') {
   const mode = env.TURNSTILE_MODE || (testMode ? 'test' : 'live')
-  if (!['test', 'live'].includes(mode)) throw new Error('TURNSTILE_MODE must be test or live')
+  if (!['test', 'live', 'disabled'].includes(mode)) throw new Error('TURNSTILE_MODE must be test, live, or disabled')
+  if (mode === 'disabled') {
+    const hostnames = (env.TURNSTILE_HOSTNAMES || new URL(origin).hostname).split(',').map(h => h.trim().toLowerCase()).filter(Boolean)
+    return { mode, siteKey: '', secretKey: '', hostnames, secureCookies: new URL(origin).protocol === 'https:', trustedProxyIps: trustedProxyIps(env.APP_TRUSTED_PROXY_IPS) }
+  }
   const siteKey = env.TURNSTILE_SITE_KEY || (mode === 'test' ? TEST_SITE_KEY : '')
   const secretKey = env.TURNSTILE_SECRET_KEY || (mode === 'test' ? TEST_SECRET_KEY : '')
   const testingKey = /^[123]x0{10,}/.test(siteKey) || /^[123]x0{10,}/.test(secretKey)
@@ -119,7 +123,7 @@ export function createSecurity(db, config, { verify = siteverify, now = () => Da
       label: policy.label,
       expiresAt,
       testMode: config.mode === 'test',
-      requiresCaptcha: policy.captcha,
+      requiresCaptcha: config.mode !== 'disabled' && policy.captcha,
       requiresPassword: !!(policy.stepUp && user?.password),
       requiresMfa: !!(policy.stepUp && user?.role === 'admin' && mfa?.enabled(user.id)),
       passwordLabel: user?.guest ? '订单查询密码' : '当前登录密码',
@@ -137,7 +141,8 @@ export function createSecurity(db, config, { verify = siteverify, now = () => Da
       const mail = typeof payload.email === 'string' ? payload.email.trim().toLowerCase().slice(0, 254) : 'invalid'
       hit(`auth-account:${policy.action}:${mail}`, policy.limit, 600000)
     }
-    if (!proof || typeof proof.id !== 'string' || !/^[a-f0-9]{48}$/.test(proof.id) || typeof proof.token !== 'string' || proof.token.length > 2048 || (policy.captcha && !proof.token.trim())) {
+    const needsCaptcha = config.mode !== 'disabled' && policy.captcha
+    if (!proof || typeof proof.id !== 'string' || !/^[a-f0-9]{48}$/.test(proof.id) || typeof proof.token !== 'string' || proof.token.length > 2048 || (needsCaptcha && !proof.token.trim())) {
       log('verification_missing', req, policy.action, user)
       error(403, 'VERIFICATION_REQUIRED', '请先完成安全验证')
     }
@@ -156,7 +161,7 @@ export function createSecurity(db, config, { verify = siteverify, now = () => Da
     }
     const claim = statement("UPDATE security_challenges SET state='verifying' WHERE id=? AND state='pending'", challenge.id)
     if (claim.changes !== 1) error(403, 'VERIFICATION_REPLAY', '此验证已使用，请重新验证')
-    if (policy.captcha) {
+    if (needsCaptcha) {
       if (config.mode !== 'test') {
         const inserted = statement('INSERT OR IGNORE INTO security_tokens VALUES (?,?)', digest(proof.token), now() + 300000)
         if (inserted.changes !== 1) error(403, 'VERIFICATION_REPLAY', '此验证码已使用，请重新验证')
