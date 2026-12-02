@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.local/
+.env
+.env.*
+!.env.example
+key.md
+.DS_Store
+*.log
+*.sqlite*
+Admall&16688*.pdf

@@ -1,0 +1,16 @@
+User-agent: *
+Allow: /
+Allow: /products/
+Allow: /agent
+Allow: /help
+Allow: /s/
+Allow: /terms
+Allow: /privacy
+Disallow: /admin
+Disallow: /api/
+Disallow: /account
+Disallow: /agent/shop
+Disallow: /orders/
+Disallow: /login
+
+Sitemap: https://www.bxkaishop.com/sitemap.xml

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" fill="none">
+  <defs>
+    <linearGradient id="xb-pine" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1c6650"/>
+      <stop offset="100%" stop-color="#124234"/>
+    </linearGradient>
+  </defs>
+  <rect width="36" height="36" rx="9" fill="url(#xb-pine)"/>
+  <path d="M11.5 11.5L24.5 24.5M24.5 11.5L11.5 24.5" stroke="#f8fafc" stroke-width="3.2" stroke-linecap="round"/>
+  <circle cx="25.5" cy="10.5" r="2.4" fill="#f3c16b"/>
+</svg>

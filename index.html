@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f7f8fa" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="preload" href="/fonts/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <script src="/theme-init.js"></script>
+    <style>
+      @font-face {
+        font-family: "DM Sans";
+        font-style: normal;
+        font-weight: 400 700;
+        font-display: swap;
+        src: url("/fonts/dm-sans-latin.woff2") format("woff2");
+        unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+      }
+      html, body { margin: 0; background: #f5f7fa; color: #0f172a; }
+      html[data-theme="dark"], html[data-theme="dark"] body { background: #0c0c0e; color: #f4f4f6; }
+      /* Prevent SSR SEO shell from flashing as unstyled HTML during SPA refresh while preserving full crawler DOM */
+      html.xb-js-boot .xb-seo-shell {
+        opacity: 0 !important;
+        visibility: hidden !important;
+        position: fixed !important;
+        inset: 0 !important;
+        pointer-events: none !important;
+        overflow: hidden !important;
+        z-index: -1 !important;
+      }
+      html.xb-js-boot body::before {
+        content: "";
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 60px;
+        background: rgba(255, 255, 255, 0.72);
+        backdrop-filter: saturate(180%) blur(20px);
+        -webkit-backdrop-filter: saturate(180%) blur(20px);
+        border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+        z-index: 40;
+        pointer-events: none;
+      }
+      html.xb-js-boot[data-theme="dark"] body::before {
+        background: rgba(12, 12, 14, 0.76);
+        border-bottom-color: rgba(255, 255, 255, 0.07);
+      }
+      .xb-seo-shell {
+        max-width: 1080px;
+        margin: 32px auto;
+        padding: 28px 24px;
+        border-radius: 16px;
+        background: #ffffff;
+        box-shadow: 0 10px 30px -8px rgba(15, 23, 42, 0.08);
+        font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+        line-height: 1.65;
+      }
+      html[data-theme="dark"] .xb-seo-shell {
+        background: #131316;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      }
+    </style>
+    <!-- SEO_HEAD_START -->
+    <title>XBuding · ChatGPT Plus / Claude Pro / Gemini / Grok 官方正规代充商城</title>
+    <meta name="description" content="XBuding AI 订阅代充商城：支持 ChatGPT Plus / Pro、Claude Pro / Max、Google Gemini、SuperGrok 官方正规免密直充与 CDK 自助秒充，支持 USDT / USDC / 支付宝 / 微信扫码，免注册随时查单。" />
+    <meta name="keywords" content="ChatGPT Plus代充,ChatGPT Pro充值,Claude Pro代充,Claude Max订阅,Gemini Advanced代充,SuperGrok会员,AI会员充值,免密直充,CDK自助秒充,XBuding" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <link rel="canonical" href="https://www.bxkaishop.com/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="XBuding AI 订阅代充" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:title" content="XBuding · ChatGPT Plus / Claude Pro / Gemini / Grok 官方正规代充商城" />
+    <meta property="og:description" content="官方正规渠道直充，全程零密码接触，1 分钟 CDK 自助秒充，免注册邮箱随时查单。" />
+    <meta property="og:url" content="https://www.bxkaishop.com/" />
+    <meta property="og:image" content="https://www.bxkaishop.com/og-cover.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="XBuding · ChatGPT Plus / Claude Pro / Gemini / Grok 官方正规代充商城" />
+    <meta name="twitter:description" content="官方正规渠道直充，全程零密码接触，1 分钟 CDK 自助秒充，免注册邮箱随时查单。" />
+    <meta name="twitter:image" content="https://www.bxkaishop.com/og-cover.png" />
+    <!-- SEO_HEAD_END -->
+  </head>
+  <body>
+    <div id="app"><!-- SEO_APP_SHELL --></div>
+    <!-- SEO_BOOT_DATA -->
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

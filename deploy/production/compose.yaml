@@ -1,0 +1,57 @@
+name: xbuding-production
+services:
+  app:
+    image: xbuding-superai:${XBUDING_RELEASE:?Set an explicit release tag e.g. 20261118-01}
+    build:
+      context: ../..
+      dockerfile: deploy/Dockerfile
+    container_name: xbuding-production
+    user: "1000:1000"
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5200:5200"
+    command: ["node", "server/start.mjs"]
+    env_file: /etc/xbuding/production.env
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "5200"
+      APP_ORIGIN: ${XBUDING_ORIGIN:-https://www.bxkaishop.com}
+      DATABASE_PATH: /data/xbuding.sqlite
+      BACKUP_DIR: /data/backups
+      BACKUP_KEY_FILE: /run/secrets/xbuding-backup-key
+      APP_DEMO_ACCOUNTS: "false"
+      APP_SIMULATED_PAYMENTS: "false"
+      NODE_OPTIONS: --max-old-space-size=256
+      # Exact Caddy peer IP observed by container (e.g. 172.18.0.1); never trust a subnet.
+      APP_TRUSTED_PROXY_IPS: ${XBUDING_PROXY_IPS:?Set exact Caddy peer IPs}
+    volumes:
+      - type: bind
+        source: /etc/xbuding/backup.key
+        target: /run/secrets/xbuding-backup-key
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/xbuding-production
+        target: /data
+        bind:
+          create_host_path: false
+    tmpfs: ["/tmp:rw,nosuid,noexec,size=32m"]
+    mem_limit: 384m
+    pids_limit: 96
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5200/api/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: "2"

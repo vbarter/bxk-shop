@@ -1,0 +1,23 @@
+{
+  "name": "XBuding · AI 订阅官方代充中心",
+  "short_name": "XBuding",
+  "description": "ChatGPT Plus / Pro、Claude Pro / Max、Gemini、SuperGrok 官方正规免密直充与自助卡密秒充平台",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7f8fa",
+  "theme_color": "#16654e",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}

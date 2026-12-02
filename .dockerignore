@@ -1,0 +1,12 @@
+node_modules
+.git
+.local
+.env
+.env.*
+key.md
+tests
+dist
+*.log
+.DS_Store
+*.sqlite*
+Admall&16688*.pdf

@@ -1,0 +1,21 @@
+[Unit]
+Description=BXK AI Shop (Node.js Web & API Server)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/root/dev/bxk-shop
+EnvironmentFile=/etc/bxk-shop/production.env
+ExecStart=/usr/local/bin/bxk-shop-node /root/dev/bxk-shop/server/start.mjs
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+MemoryMax=512M
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=bxk-shop
+
+[Install]
+WantedBy=multi-user.target

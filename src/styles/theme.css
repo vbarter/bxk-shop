@@ -1,0 +1,1077 @@
+/* ==========================================================================
+   Design System: Pure Light & True Obsidian Palette
+   Pure Light (95% Crisp Neutral Slate + 5% Pine Emerald) & True Obsidian Dark
+   Hairline Borders + 5px–12px Radii + Tactile Bevel Controls + Tabular Nums
+   ========================================================================== */
+
+:root,
+[data-theme="light"] {
+  --r-xl: 18px;
+  --r-lg: 15px;
+  --r-md: 10px;
+  --r-sm: 6px;
+
+  --bg: #f5f7fa;
+  --card: #ffffff;
+  --card-subtle: #f8fafc;
+  --surface: #eff2f6;
+  --surface-2: #e4e8ee;
+  --glass-bg: rgba(255, 255, 255, 0.82);
+  --glass-border: rgba(255, 255, 255, 0.9);
+
+  --ink: #0f172a;
+  --ink-2: #334155;
+  --muted: #64748b;
+
+  --border: #eceef2;
+  --border-strong: #dfe3ea;
+
+  /* Primary amounts use emerald green; live/positive states use emerald */
+  --price-ink: #059669;
+  --positive-ink: #059669;
+  --positive-bg: #ecfdf5;
+  --positive-border: #d1fae5;
+  --warn-ink: #b45309;
+  --warn-bg: #fef3c7;
+  --warn-border: #fde68a;
+  --info-ink: #475569;
+  --info-bg: #f1f5f9;
+  --info-border: #e2e8f0;
+  --danger-ink: #dc2626;
+  --danger-bg: #fee2e2;
+  --danger-border: #fecaca;
+
+  --accent: #13684f;
+  --accent-solid: #16654e;
+  --accent-hover: #11503d;
+  --accent-ink: #ffffff;
+  /* StayWhere 95% neutral secondary surfaces — prevents green wash */
+  --accent-soft: #f2f5f8;
+  --accent-soft-hover: #e8ecf2;
+  --accent-border: #d5dce6;
+  --accent-tint: #eef8f4;
+  --accent-bar: #10b981;
+  --accent-muted: #94a3b8;
+  --focus-ring: rgba(22, 101, 78, 0.14);
+
+  --header-bg: rgba(255, 255, 255, 0.74);
+  --header-border: rgba(15, 23, 42, 0.065);
+  --header-shadow:
+    inset 0 -1px 0 rgba(255, 255, 255, 0.65),
+    0 1px 3px rgba(15, 23, 42, 0.03),
+    0 12px 32px -8px rgba(15, 23, 42, 0.075);
+  --panel-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 1px 3px rgba(15, 23, 42, 0.04),
+    0 10px 28px -8px rgba(15, 23, 42, 0.075),
+    0 24px 52px -20px rgba(15, 23, 42, 0.055);
+  --card-hover-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    0 20px 42px -12px rgba(15, 23, 42, 0.14),
+    0 6px 14px -3px rgba(15, 23, 42, 0.065);
+  --btn-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
+    0 2px 6px -1px rgba(15, 23, 42, 0.065),
+    0 1px 2px rgba(15, 23, 42, 0.04);
+  --btn-primary-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 8px 20px -5px rgba(19, 104, 79, 0.34),
+    0 2px 5px rgba(15, 23, 42, 0.12);
+  --menu-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 6px 16px -2px rgba(15, 23, 42, 0.08),
+    0 22px 48px -8px rgba(15, 23, 42, 0.15);
+  --seg-active-shadow:
+    0 2px 7px -1px rgba(15, 23, 42, 0.1),
+    0 1px 2px rgba(15, 23, 42, 0.05);
+  /* Apple-style Floating Frosted Squircle Logo Shadow */
+  --logo-medallion-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.86) 100%);
+  --logo-medallion-border: rgba(255, 255, 255, 0.95);
+  --logo-medallion-shadow:
+    0 10px 22px -5px rgba(15, 23, 42, 0.14),
+    0 3px 7px -2px rgba(15, 23, 42, 0.065),
+    0 0 0 1px rgba(15, 23, 42, 0.055),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  --logo-medallion-sm-shadow:
+    0 6px 14px -4px rgba(15, 23, 42, 0.12),
+    0 2px 4px rgba(15, 23, 42, 0.05),
+    0 0 0 1px rgba(15, 23, 42, 0.055),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98);
+
+  --brand-bg-start: #1c6650;
+  --brand-bg-end: #124234;
+  --brand-stroke: #f8fafc;
+  --brand-sun: #f3c16b;
+
+  /* Card Artwork Cover Surfaces (Pure Light) */
+  --art-default-bg: #f6f8fa;
+  --art-default-g1: rgba(255, 255, 255, 0.72);
+  --art-default-g2: rgba(241, 245, 249, 0.45);
+  --art-default-dot: rgba(15, 23, 42, 0.065);
+
+  --art-pine-bg: #f2faf6;
+  --art-pine-g1: rgba(16, 185, 129, 0.08);
+  --art-pine-g2: rgba(242, 250, 246, 0.6);
+  --art-pine-dot: rgba(5, 150, 105, 0.075);
+
+  --art-amber-bg: #fbf7f0;
+  --art-amber-g1: rgba(217, 119, 6, 0.075);
+  --art-amber-g2: rgba(251, 247, 240, 0.6);
+  --art-amber-dot: rgba(180, 83, 9, 0.07);
+
+  --art-indigo-bg: #f4f5fb;
+  --art-indigo-g1: rgba(79, 70, 229, 0.07);
+  --art-indigo-g2: rgba(244, 245, 251, 0.6);
+  --art-indigo-dot: rgba(67, 56, 202, 0.07);
+
+  --art-ocean-bg: #f2f7fa;
+  --art-ocean-g1: rgba(14, 116, 144, 0.08);
+  --art-ocean-g2: rgba(242, 247, 250, 0.6);
+  --art-ocean-dot: rgba(14, 116, 144, 0.07);
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --r-xl: 18px;
+  --r-lg: 15px;
+  --r-md: 10px;
+  --r-sm: 6px;
+
+  /* True Obsidian Neutral Dark */
+  --bg: #0c0c0e;
+  --card: #131316;
+  --card-subtle: #0f0f12;
+  --surface: #1a1a1f;
+  --surface-2: #24242b;
+  --glass-bg: rgba(20, 20, 24, 0.82);
+  --glass-border: rgba(255, 255, 255, 0.09);
+
+  --ink: #f4f4f6;
+  --ink-2: #b4b4be;
+  --muted: #71717a;
+
+  --border: rgba(255, 255, 255, 0.07);
+  --border-strong: rgba(255, 255, 255, 0.12);
+
+  --price-ink: #34d399;
+  --positive-ink: #34d399;
+  --positive-bg: rgba(16, 185, 129, 0.14);
+  --positive-border: rgba(16, 185, 129, 0.24);
+  --warn-ink: #fbbf24;
+  --warn-bg: rgba(245, 158, 11, 0.14);
+  --warn-border: rgba(245, 158, 11, 0.24);
+  --info-ink: #d4d4d8;
+  --info-bg: rgba(255, 255, 255, 0.065);
+  --info-border: rgba(255, 255, 255, 0.12);
+  --danger-ink: #f87171;
+  --danger-bg: rgba(239, 68, 68, 0.15);
+  --danger-border: rgba(239, 68, 68, 0.26);
+
+  --accent: #34d399;
+  --accent-solid: #1f7a5c;
+  --accent-hover: #258f6c;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(255, 255, 255, 0.055);
+  --accent-soft-hover: rgba(255, 255, 255, 0.095);
+  --accent-border: rgba(255, 255, 255, 0.15);
+  --accent-tint: rgba(16, 185, 129, 0.1);
+  --accent-bar: #34d399;
+  --accent-muted: #52525b;
+  --focus-ring: rgba(52, 211, 153, 0.2);
+
+  --header-bg: rgba(12, 12, 14, 0.74);
+  --header-border: rgba(255, 255, 255, 0.075);
+  --header-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.04),
+    0 12px 32px -8px rgba(0, 0, 0, 0.55);
+  --panel-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.065),
+    0 2px 4px rgba(0, 0, 0, 0.35),
+    0 12px 32px -8px rgba(0, 0, 0, 0.5);
+  --card-hover-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 18px 40px -8px rgba(0, 0, 0, 0.65);
+  --btn-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 2px 6px rgba(0, 0, 0, 0.35);
+  --btn-primary-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 8px 20px -5px rgba(16, 185, 129, 0.28),
+    0 2px 5px rgba(0, 0, 0, 0.45);
+  --menu-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 22px 48px rgba(0, 0, 0, 0.72);
+  --seg-active-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --logo-medallion-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.05) 100%);
+  --logo-medallion-border: rgba(255, 255, 255, 0.15);
+  --logo-medallion-shadow:
+    0 12px 24px -6px rgba(0, 0, 0, 0.6),
+    0 3px 7px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  --logo-medallion-sm-shadow:
+    0 6px 14px -4px rgba(0, 0, 0, 0.5),
+    0 2px 4px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.13);
+
+  --brand-bg-start: #216b54;
+  --brand-bg-end: #143f31;
+  --brand-stroke: #f4f4f6;
+  --brand-sun: #f4c46c;
+
+  /* Card Artwork Cover Surfaces (True Obsidian Dark) */
+  --art-default-bg: #16181d;
+  --art-default-g1: rgba(255, 255, 255, 0.03);
+  --art-default-g2: rgba(0, 0, 0, 0.22);
+  --art-default-dot: rgba(255, 255, 255, 0.055);
+
+  --art-pine-bg: #111b17;
+  --art-pine-g1: rgba(16, 185, 129, 0.13);
+  --art-pine-g2: rgba(17, 27, 23, 0.72);
+  --art-pine-dot: rgba(52, 211, 153, 0.075);
+
+  --art-amber-bg: #1b1713;
+  --art-amber-g1: rgba(251, 191, 36, 0.11);
+  --art-amber-g2: rgba(27, 23, 19, 0.72);
+  --art-amber-dot: rgba(251, 191, 36, 0.065);
+
+  --art-indigo-bg: #161722;
+  --art-indigo-g1: rgba(129, 140, 248, 0.12);
+  --art-indigo-g2: rgba(22, 23, 34, 0.72);
+  --art-indigo-dot: rgba(129, 140, 248, 0.065);
+
+  --art-ocean-bg: #12191f;
+  --art-ocean-g1: rgba(56, 189, 248, 0.11);
+  --art-ocean-g2: rgba(18, 25, 31, 0.72);
+  --art-ocean-dot: rgba(56, 189, 248, 0.065);
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scrollbar-gutter: stable;
+  font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  font-synthesis: none;
+  font-size: 14px;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  overflow-x: clip;
+  background: var(--bg);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+::selection {
+  background: var(--accent-soft-hover);
+  color: var(--ink);
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+  border: 0;
+  background: none;
+  color: inherit;
+  padding: 0;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.tabular,
+.price-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.stayhere-view-stage {
+  animation: stayhere-view-enter 140ms ease-out;
+}
+
+@keyframes stayhere-view-enter {
+  from {
+    opacity: 0.92;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Dark mode monochrome brand & network glyph inversion (OpenAI, X, X Layer, QQ, Telegram) */
+[data-theme="dark"] img[src$="/brands/openai.svg"],
+[data-theme="dark"] img[src$="/brands/x.svg"],
+[data-theme="dark"] img[src$="/brands/networks/xlayer.svg"],
+[data-theme="dark"] img[src$="/brands/qq.svg"],
+[data-theme="dark"] img[src$="/brands/telegram.svg"] {
+  filter: brightness(0) invert(1) opacity(0.94) !important;
+}
+
+/* Skip link for keyboard accessibility */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 8px;
+  z-index: 200;
+  padding: 8px 14px;
+  border-radius: var(--r-md);
+  background: var(--accent-solid);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.skip-link:focus {
+  left: 12px;
+}
+
+/* ==========================================================================
+   StayWhere Translucent 60px Sticky Header & 2px Underline Nav
+   ========================================================================== */
+
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  height: 60px;
+  background: var(--header-bg);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid var(--header-border);
+  box-shadow: var(--header-shadow);
+}
+
+[data-theme="dark"] .site-header {
+  backdrop-filter: brightness(0.76) saturate(140%) blur(20px);
+  -webkit-backdrop-filter: brightness(0.76) saturate(140%) blur(20px);
+}
+
+.site-header-inner {
+  max-width: 1380px;
+  height: 100%;
+  margin: 0 auto;
+  padding: 0 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+}
+
+.brand-link {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.brand-wordmark {
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+}
+
+.brand-wordmark b {
+  font-weight: 750;
+}
+
+.brand-wordmark small {
+  font-size: 11.5px;
+  font-weight: 450;
+  color: var(--muted);
+  letter-spacing: 0;
+}
+
+.header-nav {
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 24px;
+  height: 60px;
+}
+
+.header-nav-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 60px;
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 550;
+  white-space: nowrap;
+  transition: color 0.14s ease;
+}
+
+.header-nav-item::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--ink);
+  opacity: 0;
+  transform: scaleX(0.45);
+  transition:
+    opacity 150ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.header-nav-item:hover {
+  color: var(--ink);
+}
+
+/* Keep 550 weight on active to eliminate horizontal text-width shift */
+.header-nav-item.is-active {
+  color: var(--ink);
+  font-weight: 550;
+}
+
+.header-nav-item.is-active::after {
+  opacity: 1;
+  transform: scaleX(1);
+}
+
+.header-actions,
+.stayhere-header-prefs {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.tactile-pill,
+.stayhere-pref-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border-strong);
+  background: var(--card);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 550;
+  box-shadow: var(--btn-shadow);
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.tactile-pill:hover:not(:disabled),
+.stayhere-pref-btn:hover:not(:disabled),
+.stayhere-pref-btn.is-open {
+  background: var(--surface);
+  border-color: var(--border-strong);
+  color: var(--ink);
+}
+
+/* StayWhere Structured Header Dropdown Menu */
+.stayhere-pref-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 120;
+  min-width: 214px;
+  padding: 5px;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--border);
+  background: var(--card);
+  box-shadow: var(--menu-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stayhere-pref-menu-title {
+  padding: 5px 9px 4px;
+  font-size: 11px;
+  font-weight: 550;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.stayhere-pref-option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.stayhere-pref-option:hover,
+.stayhere-pref-option.is-active {
+  background: var(--surface);
+}
+
+.stayhere-lang-pill {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 20px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 650;
+  background: var(--surface);
+  color: var(--ink-2);
+  flex-shrink: 0;
+}
+
+.stayhere-pref-option-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.stayhere-pref-option-copy strong {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.stayhere-pref-option-copy small {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.3;
+}
+
+.stayhere-pref-footnote {
+  margin: 4px 4px 2px;
+  padding: 6px 6px 2px;
+  border-top: 1px solid var(--border);
+  font-size: 10.5px;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+/* ==========================================================================
+   StayWhere Signature UI Primitives (Segmented Tabs, Ink Pills, Live Badges)
+   ========================================================================== */
+
+.sw-segmented {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--surface);
+  gap: 2px;
+  flex-wrap: wrap;
+}
+
+.sw-segmented > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 29px;
+  padding: 4px 12px;
+  border-radius: 7px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.sw-segmented > button:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+.sw-segmented > button.active {
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 650;
+  box-shadow: var(--seg-active-shadow);
+}
+
+.sw-segmented > button > span.seg-count {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.sw-segmented > button.active > span.seg-count {
+  color: var(--accent);
+}
+
+/* StayWhere City/Category Filter Pills (Active = Solid Ink) */
+.sw-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sw-pill-row > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 4px 11px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.sw-pill-row > button:hover {
+  color: var(--ink);
+  background: var(--surface);
+}
+
+.sw-pill-row > button.active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+  font-weight: 600;
+  box-shadow: var(--btn-shadow);
+}
+
+/* StayWhere Borderless Emerald Live Pill */
+.sw-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--positive-bg);
+  color: var(--positive-ink);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.sw-muted-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 550;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.sw-account-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid var(--border-strong);
+  background: var(--card-subtle);
+  color: var(--ink-2);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.sw-account-tag.is-own-account {
+  background: var(--accent-solid);
+  border-color: var(--accent-solid);
+  color: var(--accent-ink);
+}
+
+.sw-account-tag.sm {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 10.5px;
+}
+
+.sw-link-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.sw-link-cta:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.sw-dashed-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px dashed var(--border-strong);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 11px;
+  white-space: nowrap;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+a.sw-dashed-chip:hover,
+button.sw-dashed-chip:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+/* ==========================================================================
+   Shared Tactile Bevel Buttons, Cards, Panels & Badges
+   ========================================================================== */
+
+.app-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 7px 15px;
+  border-radius: var(--r-md);
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent-solid) 88%, #10b981) 0%, var(--accent-solid) 100%);
+  color: var(--accent-ink);
+  font-size: 13px;
+  font-weight: 620;
+  line-height: 1.3;
+  box-shadow: var(--btn-primary-shadow);
+  white-space: nowrap;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    box-shadow 0.18s ease,
+    filter 0.16s ease,
+    transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.app-btn:hover:not(:disabled) {
+  filter: brightness(1.05);
+  transform: translateY(-1px);
+  color: var(--accent-ink);
+}
+
+.app-btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
+}
+
+.app-btn.secondary {
+  background: var(--card);
+  border: 1px solid var(--border-strong);
+  color: var(--ink-2);
+  font-weight: 560;
+  box-shadow: var(--btn-shadow);
+}
+
+.app-btn.secondary:hover:not(:disabled) {
+  filter: none;
+  background: var(--card);
+  border-color: var(--accent-border);
+  color: var(--ink);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 6px 14px -4px rgba(15, 23, 42, 0.1),
+    0 2px 4px rgba(15, 23, 42, 0.05);
+}
+
+.app-btn.danger {
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  color: var(--danger-ink);
+  box-shadow: none;
+}
+
+.app-btn.sm {
+  min-height: 32px;
+  padding: 0 11px;
+  font-size: 12px;
+}
+
+.app-btn.full-width {
+  width: 100%;
+}
+
+.app-panel {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--panel-shadow);
+  padding: 20px;
+}
+
+.app-container {
+  max-width: 1380px;
+  margin: 0 auto;
+  padding: 14px 24px 48px;
+}
+
+.app-page {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 18px 24px 48px;
+}
+
+.app-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.app-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: var(--r-sm);
+  font-size: 11px;
+  font-weight: 550;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.app-badge.positive {
+  background: var(--positive-bg);
+  border-color: transparent;
+  color: var(--positive-ink);
+  font-weight: 600;
+}
+
+.app-badge.warn {
+  background: var(--warn-bg);
+  border-color: transparent;
+  color: var(--warn-ink);
+  font-weight: 600;
+}
+
+.app-badge.danger {
+  background: var(--danger-bg);
+  border-color: transparent;
+  color: var(--danger-ink);
+  font-weight: 600;
+}
+
+.app-badge.info {
+  background: var(--info-bg);
+  border-color: var(--info-border);
+  color: var(--info-ink);
+}
+
+.app-error {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  color: var(--danger-ink);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.app-notice {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.app-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 550;
+  margin-bottom: 14px;
+}
+.app-back:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Native <dialog> modals styled with StayWhere obsidian/slate glass */
+dialog.app-dialog,
+dialog.security-dialog {
+  width: min(440px, calc(100vw - 32px));
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--menu-shadow);
+}
+
+dialog.app-dialog::backdrop,
+dialog.security-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.44);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+[data-theme="dark"] dialog.app-dialog::backdrop,
+[data-theme="dark"] dialog.security-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.68);
+}
+
+/* Minimalist StayWhere Footer */
+.site-footer {
+  border-top: 1px solid var(--border);
+  background: transparent;
+  margin-top: auto;
+}
+
+.site-footer-inner {
+  max-width: 1380px;
+  margin: 0 auto;
+  padding: 22px 24px 28px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 28px;
+}
+
+.site-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.site-footer-links a:hover {
+  color: var(--ink);
+}
+
+.site-footer-copy {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+@media (max-width: 820px) {
+  .site-header {
+    height: auto;
+    background: rgba(255, 255, 255, 0.94);
+  }
+  [data-theme="dark"] .site-header {
+    background: rgba(12, 12, 14, 0.94);
+  }
+  .site-header-inner {
+    display: flex;
+    flex-wrap: wrap;
+    padding: 7px 12px 0;
+    gap: 5px 8px;
+  }
+  .brand-wordmark {
+    font-size: 16.5px;
+    gap: 5px;
+  }
+  .brand-wordmark small {
+    font-size: 10.5px;
+  }
+  .header-actions {
+    margin-left: auto;
+  }
+  .header-nav {
+    order: 3;
+    width: 100%;
+    height: 36px;
+    justify-content: flex-start;
+    gap: 18px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-top: 1px solid var(--border);
+  }
+  .header-nav::-webkit-scrollbar {
+    display: none;
+  }
+  .header-nav-item {
+    height: 36px;
+    font-size: 12.5px;
+  }
+  .app-container,
+  .app-page {
+    padding: 8px 10px 32px;
+  }
+  .app-panel {
+    padding: 13px;
+  }
+  dialog.app-dialog,
+  dialog.security-dialog {
+    padding: 18px 16px;
+  }
+  .site-footer-inner {
+    padding: 16px 14px 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
