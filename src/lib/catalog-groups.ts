@@ -150,6 +150,22 @@ function buildCleanCardCopy(metaKey: string, fullTitle: string, deliverySub: str
 }
 
 export function productGroupMeta(p: Product): { key: string; order: number; title: string; coverBadge: string } {
+  if (p.source === 'manual') {
+    const firstPack = p.packages[0]
+    const coverBadge =
+      p.packages.length > 1
+        ? `${p.category || '多规格'} · ${p.packages.length} 款可选`
+        : (firstPack?.name && firstPack.name !== '默认' && firstPack.name !== p.name
+            ? firstPack.name
+            : p.category || '官方规格')
+    return {
+      key: `manual:${p.id}`,
+      order: typeof p.displayOrder === 'number' && Number.isFinite(p.displayOrder) ? p.displayOrder : 45,
+      title: p.name,
+      coverBadge,
+    }
+  }
+
   const s = `${p.name} ${p.category} ${p.provider}`.toLowerCase()
   const isAccount = /成品|账号/.test(s) && !/充值/.test(s)
 
@@ -303,6 +319,12 @@ function detectRegionTag(p: Product): string {
 }
 
 export function cleanOptionLabel(p: Product, k: Package): { label: string; hint: string } {
+  if (p.source === 'manual') {
+    return {
+      label: k.name && k.name !== '默认' ? k.name : p.name,
+      hint: [k.duration, k.region].filter(Boolean).join(' · ') || p.subtitle || '',
+    }
+  }
   if (k.name && k.name !== '默认' && k.name !== p.name) {
     return { label: k.name, hint: k.duration || '' }
   }
@@ -403,14 +425,23 @@ export function groupCatalogProducts(products: Product[]): ProductGroup[] {
     const accountTag = productAccountTag(lead.product)
     const cateIds = [...new Set(options.map(o => o.product.cateId))]
     const totalStock = options.reduce((sum, o) => sum + (isLiveItem(o.product, o.pack) ? (o.pack.stock || 0) : 0), 0)
-    const { cardTitle, cardFeature } = buildCleanCardCopy(meta.key, meta.title, dm.sub)
+    const builtCopy = buildCleanCardCopy(meta.key, meta.title, dm.sub)
+    const isManualGroup = meta.key.startsWith('manual:')
+    const customTitle = isManualGroup
+      ? lead.product.name
+      : (lead.product.customName || null)
+    const finalTitle = customTitle || meta.title
+    const cardTitle = customTitle || builtCopy.cardTitle
+    const cardFeature = isManualGroup
+      ? (lead.product.subtitle || dm.sub)
+      : builtCopy.cardFeature
 
     // Summarize distinct regions on the card cover when multiple regions exist
     const regions = [...new Set(options.map(o => detectRegionTag(o.product)))]
     let coverBadge = meta.coverBadge
-    if (meta.key === 'chatgpt-plus' && regions.length > 1) {
+    if (!isManualGroup && meta.key === 'chatgpt-plus' && regions.length > 1) {
       coverBadge = `Plus 月卡 · ${regions.slice(0, 2).join(' / ')}`
-    } else if (meta.key.startsWith('chatgpt-pro-') && regions.length >= 1) {
+    } else if (!isManualGroup && meta.key.startsWith('chatgpt-pro-') && regions.length >= 1) {
       const tierTag = meta.key === 'chatgpt-pro-100' ? 'Pro 100 (5X)' : meta.key === 'chatgpt-pro-200' ? 'Pro 200 (20X)' : 'Pro 500 (50X)'
       coverBadge = `${tierTag} · ${regions.slice(0, 2).join(' / ')}`
     }
@@ -418,7 +449,7 @@ export function groupCatalogProducts(products: Product[]): ProductGroup[] {
     groups.push({
       key: meta.key,
       order: meta.order,
-      title: meta.title,
+      title: finalTitle,
       cardTitle,
       cardFeature,
       coverBadge,
@@ -434,7 +465,7 @@ export function groupCatalogProducts(products: Product[]): ProductGroup[] {
       deliverySub: dm.sub,
       deliveryBadge: dm.badge,
       hasRefundable: options.some(o => o.product.refundSwitch === 1),
-      searchText: options.map(o => `${meta.title} ${cardTitle} ${accountTag.label} ${o.label} ${o.hint} ${o.product.name} ${o.pack.name} ${o.product.provider} ${o.product.category}`).join(' ').toLowerCase(),
+      searchText: options.map(o => `${finalTitle} ${cardTitle} ${accountTag.label} ${o.label} ${o.hint} ${o.product.name} ${o.pack.name} ${o.product.provider} ${o.product.category}`).join(' ').toLowerCase(),
     })
   }
 

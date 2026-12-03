@@ -56,6 +56,46 @@ export function buildProductGuide(
   const label = optionLabel || pack.name || product.name
   const rawParagraphs = cleanRawParagraphs(product.description)
 
+  if (product.source === 'manual') {
+    const isCdk = product.fulfillmentMode === 'cdk'
+    const policy = product.salesPolicy
+    const reqText = policy?.accountRequirements || (product.needBuyerInfo ? '请准确填写下单表单中的目标账号信息，切勿在任何字段填写登录密码。' : '数字商品，无需提供账号密码。')
+    const slaText = policy?.deliverySla || (isCdk ? '付款确认后系统自动秒发兑换卡密。' : '付款确认后 1–15 分钟内由专人处理交付，进度实时同步在订单页。')
+    const warrantyText = policy?.warrantySummary || '交付失败全额原路退回；如遇使用异常可在订单详情页提交售后工单联系客服。'
+    return {
+      noticeBanner: '下单前请核对所选规格与服务说明，提交订单即代表已阅读并同意本页交付与售后规则。',
+      specBanner: `商品内容：【${label}】${product.subtitle || product.name}`,
+      highlights: [
+        { tag: '适用说明', text: reqText },
+        { tag: '交付时效', text: slaText },
+        { tag: '售后保障', text: warrantyText },
+      ],
+      warrantySummary: warrantyText,
+      warrantyBullets: [
+        isCdk
+          ? '付款确认后系统自动在「订单详情页」及联系邮箱发放专属卡密/内容。'
+          : '付款确认后客服按单处理，完成交付后将在「订单详情页」同步交付说明与结果。',
+        '全程无需提供平台登录密码，订单记录与售后工单长期留档可查。',
+      ],
+      exclusionBullets: [
+        '因填写错误的账号/邮箱信息或账号自身环境违规导致的异常。',
+        '数字权益/卡密一经核销交付且核验无误，不支持无理由退换。',
+      ],
+      steps: isCdk
+        ? [
+            { title: '选择规格并完成付款', desc: '确认商品规格与数量，填写联系邮箱并完成付款。', duration: '约 10 秒' },
+            { title: '自动领取卡密 / 交付内容', desc: '付款到账后系统自动发放，在订单详情页即可直接复制使用。', duration: '即时自动' },
+            { title: '按说明激活或核验', desc: '按本页或交付说明完成使用；如有疑问可在订单页提交工单。', duration: '约 1 分钟' },
+          ]
+        : [
+            { title: '填写必要信息并下单', desc: product.needBuyerInfo ? '按表单要求准确填写充值所需信息（切勿填写密码）并完成付款。' : '选择规格、填写联系邮箱并完成付款。', duration: '约 20 秒' },
+            { title: '专人核单极速处理', desc: slaText, duration: '1–15 分钟' },
+            { title: '查看交付结果并核验', desc: '交付完成后订单页实时更新状态，重新登录目标账号确认权益生效。', duration: '即时生效' },
+          ],
+      rawParagraphs,
+    }
+  }
+
   const sessionPortalUrl =
     extractUrl(raw, /https?:\/\/[a-z0-9.-]*admallfb\.xyz[^\s。，)<]*/i) ||
     'https://admallfb.xyz/zh'

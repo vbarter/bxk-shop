@@ -676,6 +676,7 @@ export function createCatalogSync(db, { admall, config, env = {}, audit, now = D
       category: cate?.name || p.category,
       provider: p.provider,
       name: p.name,
+      ...(p.customName && (p.source === 'manual' || p.customName !== p.upstreamName) ? { customName: p.customName } : {}),
       subtitle: p.subtitle,
       description: p.description,
       logo: p.logo,
@@ -685,6 +686,7 @@ export function createCatalogSync(db, { admall, config, env = {}, audit, now = D
       attr: p.attr || [],
       active: p.active,
       listingOnly: !!p.listingOnly,
+      ...(p.customDisplayOrder && Number.isFinite(p.displayOrder) ? { displayOrder: p.displayOrder } : {}),
       upstreamStatus: p.upstreamStatus,
       onceMinCount: p.onceMinCount || 1,
       onceMaxCount: p.onceMaxCount || 0,
@@ -954,8 +956,13 @@ export function createCatalogSync(db, { admall, config, env = {}, audit, now = D
         fail(400, '同步商品不支持增删规格，仅可调整定价与展示规则')
       }
       if (typeof body.name === 'string' && body.name.trim()) {
-        p.name = body.name.trim().slice(0, 120)
-        p.customName = p.name
+        const nextName = body.name.trim().slice(0, 120)
+        p.name = nextName
+        if (isManual || nextName !== p.upstreamName) {
+          p.customName = nextName
+        } else {
+          delete p.customName
+        }
       }
       if (body.displayOrder === null || body.displayOrder === '') {
         delete p.displayOrder

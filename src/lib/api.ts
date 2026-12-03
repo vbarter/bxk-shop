@@ -70,6 +70,7 @@ export interface Product {
   category: string
   provider: string
   name: string
+  customName?: string
   subtitle: string
   description: string
   logo: string
@@ -422,6 +423,12 @@ export function productVariantLabel(p: Product, k: Package): string {
 }
 
 export function productDeliveryMeta(p: Product): { sub: string; badge: string } {
+  if (p.source === 'manual') {
+    if (p.fulfillmentMode === 'cdk') {
+      return { sub: p.subtitle || '付款后自动发放兑换卡密', badge: '自动发卡' }
+    }
+    return { sub: p.subtitle || '付款后专人极速处理交付', badge: p.needBuyerInfo ? '官方代充' : '专人交付' }
+  }
   const s = `${p.category} ${p.name}`.toLowerCase()
   if (p.needBuyerInfo) return { sub: '免密提交资料代充', badge: '官方代充' }
   if (/成品|账号/.test(s) && !/充值/.test(s)) return { sub: '24h 自动发放账号', badge: '自动发号' }

@@ -441,8 +441,8 @@ onUnmounted(() => {
                       单笔限购 {{ product.onceMaxCount }} {{ product.unitName }}
                     </span>
                   </div>
-                  <h1>{{ (currentGroup?.title || product.name).split('｜')[0].trim() }}</h1>
-                  <p>{{ selectedOption?.hint || product.subtitle }}</p>
+                  <h1>{{ product.source === 'manual' || product.customName ? product.name : (currentGroup?.title || product.name).split('｜')[0].trim() }}</h1>
+                  <p>{{ product.source === 'manual' ? (product.subtitle || selectedOption?.hint) : (selectedOption?.hint || product.subtitle) }}</p>
                 </div>
                 <button type="button" class="tactile-pill" @click="copyShare">
                   <component :is="shareMessage === '已复制' ? Check : Link" :size="13" />{{ shareMessage }}
