@@ -834,7 +834,7 @@ const smartInsights = computed<InsightItem[]>(() => {
     title: inverted > 0 ? `拦截 ${inverted} 个成本倒挂规格` : '全局定价与防倒挂护航正常',
     desc: inverted > 0
       ? `上游涨价触发了 ${inverted} 个规格自动熔断保护，请前往商品定价面板一键重算。`
-      : `${activeProducts.value.length} 款在售商品平均加价 +${avgCatalogMarginPct.value}%，Plus 主力档位稳守 ¥118 / 代理 ¥111。`,
+      : `${activeProducts.value.length} 款在售商品平均加价 +${avgCatalogMarginPct.value}%，整体毛利健康可控。`,
     badge: inverted > 0 ? `${inverted} 项倒挂熔断` : `零倒挂 · 均利 +${avgCatalogMarginPct.value}%`,
     tone: inverted > 0 ? 'danger' : 'positive',
     cta: '调价规则',
@@ -956,10 +956,6 @@ const recentOrders = computed(() => props.orders.slice(0, 6))
           </div>
           <div class="tc-sub">
             <span>供货成本 ¥{{ money(todayView.supplierCostCents) }}</span>
-            <template v-if="todayView.agentCommissionCents > 0">
-              <span>·</span>
-              <span>分店分成 ¥{{ money(todayView.agentCommissionCents) }}</span>
-            </template>
             <template v-if="todayView.refundCents > 0">
               <span>·</span>
               <span class="txt-warn">退款 ¥{{ money(todayView.refundCents) }}</span>
@@ -967,10 +963,10 @@ const recentOrders = computed(() => props.orders.slice(0, 6))
           </div>
         </div>
 
-        <!-- 4. Today's Payment Channels & Sub-shop Split -->
-        <div class="today-cell" @click="emit('navigate', todayView.sources.subShops.paidCount > 0 ? '分店管理' : '收款核对')">
+        <!-- 4. Today's Payment Channels -->
+        <div class="today-cell" @click="emit('navigate', '收款核对')">
           <div class="tc-label">
-            <span>收款渠道与分店贡献</span>
+            <span>收款渠道分布</span>
             <Store :size="13" class="tc-ico" />
           </div>
           <div class="tc-channels">
@@ -984,11 +980,7 @@ const recentOrders = computed(() => props.orders.slice(0, 6))
             </div>
           </div>
           <div class="tc-sub">
-            <span>主站 {{ todayView.sources.mainSite.paidCount }} 笔</span>
-            <span>·</span>
-            <span :class="{ 'txt-pos': todayView.sources.subShops.paidCount > 0 }">
-              分店贡献 {{ todayView.sources.subShops.paidCount }} 笔（¥{{ money(todayView.sources.subShops.revenueCents) }}）
-            </span>
+            <span>今日已付款 {{ todayView.sources.mainSite.paidCount }} 笔</span>
           </div>
         </div>
 
@@ -1358,11 +1350,9 @@ const recentOrders = computed(() => props.orders.slice(0, 6))
             <thead>
               <tr>
                 <th>档位</th>
-                <th>底价</th>
-                <th>代理</th>
+                <th>成本</th>
                 <th>零售</th>
-                <th>代利</th>
-                <th>零利</th>
+                <th>毛利</th>
                 <th>现货</th>
               </tr>
             </thead>
@@ -1375,9 +1365,7 @@ const recentOrders = computed(() => props.orders.slice(0, 6))
               >
                 <td class="hm-row-name">{{ r.name }}</td>
                 <td><span class="hm-pill lvl-neutral">{{ r.costText }}</span></td>
-                <td><span class="hm-pill lvl-1">{{ r.agentText }}</span></td>
                 <td><span class="hm-pill lvl-2">{{ r.retailText }}</span></td>
-                <td><span class="hm-pill" :class="r.agTone">{{ r.agPctText }}</span></td>
                 <td><span class="hm-pill" :class="r.retTone">{{ r.retPctText }}</span></td>
                 <td><span class="hm-pill" :class="r.stockTone">{{ r.stock }}</span></td>
               </tr>

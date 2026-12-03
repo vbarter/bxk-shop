@@ -1112,8 +1112,9 @@ test('13. Native Alipay direct payment QR: mock simulation, official F2F RSA2 pr
     await f2fCtx.close()
   }
 
-  // Part C: ALIPAY_MODE=epay (Standard Rainbow Epay mapi.php + GET /api/webhooks/epay)
+  // Part C: ALIPAY_MODE=epay (Standard Rainbow Epay mapi.php + GET /api/webhooks/epay with mandatory server re-query)
   const epayKey = 'epay_secret_key_demo_999'
+  let epayRemoteStatus = 0
   const epayCtx = await startTestServer({
     env: {
       ADMALL_MODE: 'disabled',
@@ -1127,7 +1128,16 @@ test('13. Native Alipay direct payment QR: mock simulation, official F2F RSA2 pr
     },
     payments: {
       fetchImpl: async (url, init) => {
-        assert.equal(url, 'https://pay.example.com/mapi.php')
+        const u = String(url)
+        if (u.startsWith('https://pay.example.com/api.php')) {
+          return new Response(JSON.stringify({
+            code: 1,
+            status: epayRemoteStatus,
+            trade_no: 'EP20261124001',
+            money: '146.45',
+          }), { status: 200 })
+        }
+        assert.equal(u, 'https://pay.example.com/mapi.php')
         const form = Object.fromEntries(new URLSearchParams(init.body))
         assert.equal(form.pid, '10086')
         assert.equal(form.sign, signEpayParams(form, epayKey))
@@ -1173,6 +1183,13 @@ test('13. Native Alipay direct payment QR: mock simulation, official F2F RSA2 pr
       sign_type: 'MD5',
     }
     cbParams.sign = signEpayParams(cbParams, epayKey)
+
+    epayRemoteStatus = 0
+    const forgedRes = await fetch(`${epayCtx.origin}/api/webhooks/epay?${new URLSearchParams(cbParams).toString()}`)
+    assert.equal(forgedRes.status, 400)
+    assert.equal((await epayCtx.rawCall(`/orders/${ord.data.id}`)).data.payment, 'pending')
+
+    epayRemoteStatus = 1
     const cbRes = await fetch(`${epayCtx.origin}/api/webhooks/epay?${new URLSearchParams(cbParams).toString()}`)
     assert.equal(cbRes.status, 200)
     assert.equal(await cbRes.text(), 'success')
@@ -1352,16 +1369,18 @@ test('16. SEO & Performance: dynamic SSR meta, Schema.org JSON-LD, sitemap.xml, 
     const snapshot = ctx.api.publicSeoSnapshot()
     assert.ok(snapshot.products.length >= 1)
 
-    // 1. robots.txt allows /agent and /products/ while blocking /admin, /api/, /orders/
+    // 1. robots.txt allows /products/ and /help while blocking /admin, /api/, /orders/, /agent
     const robots = buildRobotsTxt('https://xbuding.com')
-    assert.match(robots, /Allow: \/agent/)
+    assert.match(robots, /Allow: \/products\//)
+    assert.match(robots, /Disallow: \/agent/)
     assert.match(robots, /Disallow: \/admin/)
     assert.match(robots, /Sitemap: https:\/\/xbuding\.com\/sitemap\.xml/)
 
-    // 2. sitemap.xml contains homepage, /agent, /help, and active product URLs
+    // 2. sitemap.xml contains homepage, /help, and active product URLs (no /agent)
     const sitemap = buildSitemapXml('https://xbuding.com', snapshot)
     assert.match(sitemap, /<loc>https:\/\/xbuding\.com\/<\/loc>/)
-    assert.match(sitemap, /<loc>https:\/\/xbuding\.com\/agent<\/loc>/)
+    assert.match(sitemap, /<loc>https:\/\/xbuding\.com\/help<\/loc>/)
+    assert.ok(!sitemap.includes('/agent'))
     assert.match(sitemap, /<loc>https:\/\/xbuding\.com\/products\/p-2001<\/loc>/)
 
     // 3. Homepage SSR injects ItemList JSON-LD, semantic <h1>, and #xbuding-boot hydration data

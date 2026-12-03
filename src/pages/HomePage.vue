@@ -171,17 +171,6 @@ watch(() => session.user?.id, load)
               <span>充值教程</span>
             </RouterLink>
           </div>
-          <RouterLink
-            :to="session.user?.role === 'agent' && session.user?.agentStatus === 'approved' ? '/agent/shop?tab=pricing' : '/agent'"
-            class="shortcut-card is-agent"
-          >
-            <span class="shortcut-icon"><Store :size="16" /></span>
-            <span class="shortcut-copy">
-              <strong>{{ session.user?.role === 'agent' ? '分店与商品上架' : '申请代理 · 查代理价' }}</strong>
-              <small>{{ session.user?.role === 'agent' ? '一键同步主站 · 批量改价上架' : '全站供货价目表 · 5U 自动秒开' }}</small>
-            </span>
-            <ArrowRight :size="14" class="shortcut-arrow" />
-          </RouterLink>
         </div>
       </section>
 
@@ -357,8 +346,8 @@ watch(() => session.user?.id, load)
         <RouterLink to="/help#support" class="assurance-item is-link">
           <LifeBuoy :size="20" />
           <span>
-            <strong>售后保障与代理合作</strong>
-            <small>查看充值教程、退款规则与一级代理说明</small>
+            <strong>售后保障与充值教程</strong>
+            <small>查看图文充值指引、卡密兑换步骤与售后退款规则</small>
           </span>
           <ArrowRight :size="15" style="margin-left: auto" />
         </RouterLink>

@@ -50,58 +50,15 @@ export const router = createRouter({
     },
     {
       path: '/agent',
-      component: () => import('./pages/AgentPage.vue'),
-      meta: {
-        title: 'AI 订阅一级代理与供货价目表',
-        description: '公开透明查看 巴小卡AI小店 全站 ChatGPT Plus / Pro、Claude、Gemini、SuperGrok 一级代理供货底价，5 USDT 自动秒开一级代理并免费开设独立分店。',
-      },
+      redirect: '/',
     },
     {
-      path: '/agent/shop',
-      component: () => import('./pages/AgentShopPage.vue'),
-      meta: { auth: true, title: '分店工作台', noindex: true },
+      path: '/agent/:pathMatch(.*)*',
+      redirect: '/',
     },
     {
-      path: '/s/:slug',
-      component: () => import('./pages/ShopPage.vue'),
-      meta: { title: '认证分店商城' },
-    },
-    {
-      path: '/s/:slug/products/:id',
-      component: loadProductPage,
-      meta: { title: '商品详情', ogType: 'product' },
-    },
-    {
-      path: '/s/:slug/orders',
-      component: () => import('./pages/OrdersPage.vue'),
-      meta: { title: '本店订单查询', noindex: true },
-    },
-    {
-      path: '/s/:slug/orders/:id',
-      component: () => import('./pages/OrderPage.vue'),
-      meta: { title: '订单收银台与详情', noindex: true },
-    },
-    {
-      path: '/s/:slug/help',
-      component: () => import('./pages/HelpPage.vue'),
-      meta: { title: '充值与使用教程', noindex: true },
-    },
-    {
-      path: '/s/:slug/manage',
-      component: () => import('./pages/AgentShopPage.vue'),
-      meta: { auth: true, title: '分店商品上架与改价', noindex: true },
-    },
-    {
-      path: '/s/:slug/terms',
-      component: () => import('./pages/LegalPage.vue'),
-      props: { doc: 'terms' },
-      meta: { title: '服务条款', noindex: true },
-    },
-    {
-      path: '/s/:slug/privacy',
-      component: () => import('./pages/LegalPage.vue'),
-      props: { doc: 'privacy' },
-      meta: { title: '隐私政策', noindex: true },
+      path: '/s/:pathMatch(.*)*',
+      redirect: '/',
     },
     {
       path: '/help',

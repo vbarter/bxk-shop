@@ -289,8 +289,6 @@ const totalInboxCount = computed(() =>
   openTickets.value.length +
   unmatchedTransfersCount.value +
   pendingRefundsCount.value +
-  pendingAgentsCount.value +
-  pendingWithdrawalsCount.value +
   supplierAlertsCount.value
 )
 
@@ -335,24 +333,6 @@ const todoQueues = computed(() => [
     go: () => { active.value = '退款对账' },
   },
   {
-    key: 'pending-withdrawals',
-    title: '待打款代理分店提现单',
-    desc: '代理分店满额发起的差价提现申请，核实无误后转 USDT / 支付宝并登记打款凭据。',
-    count: pendingWithdrawalsCount.value,
-    unit: '笔',
-    cta: '前往分店管理',
-    go: () => { active.value = '分店管理' },
-  },
-  {
-    key: 'pending-agents',
-    title: '待审核代理与分店申请',
-    desc: '新提交的一级代理资格申请或代理分店开店审核。',
-    count: pendingAgentsCount.value,
-    unit: '项',
-    cta: '前往代理管理',
-    go: () => { active.value = '代理管理' },
-  },
-  {
     key: 'supplier-alerts',
     title: '供货网关告警与成本倒挂',
     desc: '供货余额不足、签名异常或上游涨价触发的防倒挂熔断规格。',
@@ -375,13 +355,6 @@ const coreNavItems = computed(() => [
 ])
 
 const govNavItems = computed(() => [
-  { name: '代理管理', icon: Users, badge: agents.value.length ? String(agents.value.length) : '', alert: pendingAgentsCount.value > 0 },
-  {
-    name: '分店管理',
-    icon: Store,
-    badge: pendingWithdrawalsCount.value ? `${pendingWithdrawalsCount.value} 待提` : (shopsList.value.length ? String(shopsList.value.length) : ''),
-    alert: pendingWithdrawalsCount.value > 0 || shopsList.value.some((s: any) => s.shop?.status === 'pending'),
-  },
   { name: '安全审计', icon: ScrollText, badge: '', alert: false },
 ])
 
@@ -1575,10 +1548,10 @@ onUnmounted(() => {
             <div class="app-panel">
               <div class="panel-split-head">
                 <div>
-                  <h2 style="margin: 0 0 4px">代理商品同步开关（默认关闭）</h2>
+                  <h2 style="margin: 0 0 4px">上游商品同步开关（默认关闭）</h2>
                   <p style="margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.6">
                     关闭时，本站仅售卖你在「商品与定价」里自主发布的自营商品与本地卡密，不从外部供货网关拉取商品或派单；
-                    开启后（需服务器已配置供货网关密钥），可一键同步上游代理价商品并按「批量定价规则」自动加价上架，<strong>不会覆盖任何自营商品</strong>。
+                    开启后（需服务器已配置供货网关密钥），可一键同步上游货源商品并按「批量定价规则」自动加价上架，<strong>不会覆盖任何自营商品</strong>。
                   </p>
                 </div>
                 <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
@@ -1745,12 +1718,12 @@ onUnmounted(() => {
             <div class="panel-split-head">
               <div>
                 <h2>批量定价规则</h2>
-                <p>按「经销成本 × (1 + 加价比例)」与「成本 + 最低利润」取较高者，再向上取整。零售价与代理价永远不会低于成本，代理价不会高于零售价。</p>
+                <p>按「进货成本 × (1 + 加价比例)」与「成本 + 最低利润」取较高者，再向上取整。零售价永远不会低于成本。</p>
               </div>
               <span v-if="pricingRule.saved" class="app-badge positive">已保存规则</span>
             </div>
 
-            <div class="pricing-grid">
+            <div class="pricing-grid" style="grid-template-columns: repeat(2, minmax(0, 1fr))">
               <label>
                 <span>零售加价比例 (%)</span>
                 <NInputNumber v-model:value="pricingRule.retailMarkupPercent" :min="0" :max="500" :precision="1" />
@@ -1758,14 +1731,6 @@ onUnmounted(() => {
               <label>
                 <span>零售最低利润 (元)</span>
                 <NInputNumber v-model:value="pricingRule.retailMinProfitYuan" :min="0" :precision="2" />
-              </label>
-              <label>
-                <span>代理加价比例 (%)</span>
-                <NInputNumber v-model:value="pricingRule.agentMarkupPercent" :min="0" :max="500" :precision="1" />
-              </label>
-              <label>
-                <span>代理最低利润 (元)</span>
-                <NInputNumber v-model:value="pricingRule.agentMinProfitYuan" :min="0" :precision="2" />
               </label>
             </div>
 
@@ -1812,7 +1777,7 @@ onUnmounted(() => {
               <div v-if="pricingPreview.changes.length" class="audit-scroll">
                 <table class="clean-table tabular">
                   <thead>
-                    <tr><th>商品 / 规格</th><th>经销成本</th><th>零售价</th><th>零售毛利</th><th>代理价</th></tr>
+                    <tr><th>商品 / 规格</th><th>进货成本</th><th>零售价</th><th>零售毛利</th></tr>
                   </thead>
                   <tbody>
                     <tr v-for="c in pricingPreview.changes.slice(0, 60)" :key="c.productId + c.sku">
@@ -1823,10 +1788,6 @@ onUnmounted(() => {
                         → <strong>{{ c.newPrice != null ? '¥' + money(c.newPrice) : '待定' }}</strong>
                       </td>
                       <td>{{ marginText(c.newPrice, c.costCents) }}</td>
-                      <td>
-                        <span class="old-price">{{ c.oldAgentPrice != null ? '¥' + money(c.oldAgentPrice) : '待定' }}</span>
-                        → <strong>{{ c.newAgentPrice != null ? '¥' + money(c.newAgentPrice) : '待定' }}</strong>
-                      </td>
                     </tr>
                   </tbody>
                 </table>
@@ -1892,7 +1853,6 @@ onUnmounted(() => {
                   </span>
                   <span>成本 ¥{{ money(k.dealerPriceCents) }}</span>
                   <span>零售 {{ k.price != null ? '¥' + money(k.price) : '待定' }}</span>
-                  <span>代理 {{ k.agentPrice != null ? '¥' + money(k.agentPrice) : '待定' }}</span>
                 </div>
               </div>
 
@@ -2751,7 +2711,7 @@ onUnmounted(() => {
                     当前可用 {{ k.cdkPoolAvailable ?? 0 }} 条（发布后点「管理卡密」导入）
                   </div>
                 </div>
-                <div>
+                <div style="grid-column: 1 / -1">
                   <small style="display: block; margin-bottom: 4px">零售价（元）*</small>
                   <NInputNumber
                     :value="k.price == null ? null : k.price / 100"
@@ -2759,17 +2719,6 @@ onUnmounted(() => {
                     :precision="2"
                     placeholder="待定"
                     @update:value="v => k.price = v == null ? null : Math.round(v * 100)"
-                  />
-                </div>
-                <div>
-                  <small style="display: block; margin-bottom: 4px">代理供货价（元，选填）</small>
-                  <NInputNumber
-                    :value="k.agentPrice == null ? null : k.agentPrice / 100"
-                    :min="0.01"
-                    :precision="2"
-                    clearable
-                    placeholder="待定"
-                    @update:value="v => k.agentPrice = v == null ? null : Math.round(v * 100)"
                   />
                 </div>
                 <div>

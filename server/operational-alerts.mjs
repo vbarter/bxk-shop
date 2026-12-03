@@ -6,6 +6,7 @@ const labels = {
   ADMALL_ORDER_FAILED: '供货渠道拒单或余额不足，等待运营处理',
   ADMALL_SINGLE_BUDGET_EXCEEDED: '订单供货成本超过单笔安全上限，已拦截自动派单',
   ADMALL_DAILY_BUDGET_EXCEEDED: '今日累计供货支出已达每日预算上限，暂停新单扣款',
+  EPAY_RISK_HOLD: '易支付触发大额/高频风控拦截，已暂停自动派单，请核实支付宝实际到账',
   SUPPORT_REPLY_OVERDUE: '售后工单超过 24 小时尚未首次回复',
   BACKUP_STALE: '每日加密备份缺失或超过 30 小时未执行',
   BACKUP_FAILED: '每日加密备份执行失败',

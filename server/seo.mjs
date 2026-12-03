@@ -63,17 +63,15 @@ export function buildRobotsTxt(origin = 'https://www.bxkaishop.com') {
     'User-agent: *',
     'Allow: /',
     'Allow: /products/',
-    'Allow: /agent',
     'Allow: /help',
-    'Allow: /s/',
     'Allow: /terms',
     'Allow: /privacy',
     'Disallow: /admin',
     'Disallow: /api/',
     'Disallow: /account',
-    'Disallow: /agent/shop',
+    'Disallow: /agent',
+    'Disallow: /s/',
     'Disallow: /orders/',
-    'Disallow: /s/*/orders',
     'Disallow: /login',
     '',
     `Sitemap: ${base}/sitemap.xml`,
@@ -89,7 +87,6 @@ export function buildSitemapXml(origin = 'https://www.bxkaishop.com', snapshot =
 
   const urls = [
     { loc: `${base}/`, lastmod: today, changefreq: 'hourly', priority: '1.0' },
-    { loc: `${base}/agent`, lastmod: today, changefreq: 'daily', priority: '0.85' },
     { loc: `${base}/help`, lastmod: today, changefreq: 'weekly', priority: '0.80' },
   ]
 
@@ -319,7 +316,7 @@ function buildSemanticAppShell(routeInfo, snapshot) {
     return `<main class="xb-seo-shell">
       <h1>巴小卡AI小店 · AI 订阅官方正规代充商城</h1>
       <p>官方正规直充，全程零密码接触。支持 ChatGPT Plus / Pro、Claude Pro / Max、Google Gemini、SuperGrok 免密代充与 1 分钟 CDK 自助秒充，免注册即可凭邮箱与查单密码提取卡密。</p>
-      <nav aria-label="快捷入口"><a href="/">选购商品</a> · <a href="/agent">一级代理价目表</a> · <a href="/help">充值教程与售后说明</a> · <a href="/orders">免登录查单</a></nav>
+      <nav aria-label="快捷入口"><a href="/">选购商品</a> · <a href="/help">充值教程与售后说明</a> · <a href="/orders">免登录查单</a></nav>
       <h2>热门 AI 会员订阅规格</h2>
       <ul>${itemsHtml}</ul>
     </main>`
@@ -338,7 +335,7 @@ function buildSemanticAppShell(routeInfo, snapshot) {
       ${stats.minCents != null ? `<p>实时优惠价：<strong>¥${formatYuan(stats.minCents)}</strong> 起</p>` : ''}
       <h2>可选规格与渠道</h2>
       <ul>${skusHtml}</ul>
-      <p><a href="/help">查看图文充值教程</a> · <a href="/agent">查看一级代理供货价</a></p>
+      <p><a href="/help">查看图文充值教程</a> · <a href="/orders">订单查询</a></p>
     </main>`
   }
 

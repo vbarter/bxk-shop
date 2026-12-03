@@ -824,6 +824,10 @@ export function createApi({
       return result
     }
 
+    if ((path === '/api/agent' || path.startsWith('/api/agent/') || path.startsWith('/api/shops/')) && runtimeEnv.APP_AGENT_PROGRAM_ENABLED !== 'true' && !testMode) {
+      fail(404, '页面或操作不存在')
+    }
+
     if (path === '/api/agent' && method === 'GET') {
       expireOrders()
       const activeUser = user && !user.guest ? user : null
@@ -1386,7 +1390,7 @@ export function createApi({
       if (supOp && method === 'POST') {
         const [, id, action] = supOp
         getOrderRow(id, user)
-        if (action === 'submit') await fulfillment.submitOrderNow(id)
+        if (action === 'submit') await fulfillment.submitOrderNow(id, { bypassRiskHold: true })
         else await fulfillment.pollDueOrders({ forceOrderId: id })
         audit(user, `supplier.${action}`, id)
         return serialize(getOrderRow(id, user), true)
@@ -1655,7 +1659,7 @@ export function createApi({
         try {
           security.rateRequest(req, null)
           const params = await parseWebhookParams(req)
-          alipayPayments.handleEpayWebhook(params)
+          await alipayPayments.handleEpayWebhook(params)
           res.end('success')
         } catch (err) {
           res.statusCode = err.status || 400

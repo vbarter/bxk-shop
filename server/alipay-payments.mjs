@@ -439,7 +439,30 @@ export function createAlipayPayments(db, { config, origin, onPaid, event, audit,
     return { ok: true }
   }
 
-  function handleEpayWebhook(params = {}) {
+  async function verifyEpayOrderRemote(inv) {
+    const url = new URL(`${config.baseUrl}/api.php`)
+    url.searchParams.set('act', 'order')
+    url.searchParams.set('pid', config.pid)
+    url.searchParams.set('key', config.key)
+    url.searchParams.set('out_trade_no', inv.out_trade_no)
+    let res
+    try {
+      res = await fetchImpl(url.toString(), { signal: AbortSignal.timeout(8000) })
+    } catch {
+      fail(503, 'EPAY_REQUERY_UNAVAILABLE', '易支付二次反查超时，暂不入账')
+    }
+    const json = await res.json().catch(() => null)
+    if (!json || Number(json.code) !== 1 || Number(json.status) !== 1) {
+      fail(400, 'EPAY_REQUERY_UNPAID', '易支付服务端核验订单尚未支付，已拦截回调')
+    }
+    const remoteCents = Math.round(Number(json.money) * 100)
+    if (!Number.isSafeInteger(remoteCents) || remoteCents !== expectedPayable(inv)) {
+      fail(400, 'EPAY_REQUERY_AMOUNT_MISMATCH', '易支付反查金额与订单金额不一致，已拦截')
+    }
+    return { tradeNo: json.trade_no || null }
+  }
+
+  async function handleEpayWebhook(params = {}) {
     if (config.mode !== 'epay') fail(404, 'WEBHOOK_DISABLED', '未启用易支付回调')
     if (!verifyEpayParams(params, config.key)) {
       fail(400, 'INVALID_SIGNATURE', '易支付回调签名校验失败')
@@ -453,11 +476,13 @@ export function createAlipayPayments(db, { config, origin, onPaid, event, audit,
     const outTradeNo = String(params.out_trade_no || '').trim()
     const inv = db.prepare("SELECT * FROM alipay_invoices WHERE out_trade_no=? AND mode='epay'").get(outTradeNo)
     if (!inv) return { ok: true, ignored: true }
+    if (inv.status === 'paid') return { ok: true }
     const paidCents = Math.round(Number(params.money) * 100)
     if (!Number.isSafeInteger(paidCents) || paidCents !== expectedPayable(inv)) {
       fail(400, 'AMOUNT_MISMATCH', '实付金额与订单金额不一致')
     }
-    settleInvoice(inv, params.trade_no)
+    const remote = await verifyEpayOrderRemote(inv)
+    settleInvoice(inv, remote.tradeNo || params.trade_no)
     return { ok: true }
   }
 

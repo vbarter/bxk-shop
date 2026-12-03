@@ -188,53 +188,6 @@ async function copyUrl(url: string) {
           </ul>
         </div>
       </section>
-
-      <!-- 05. Agent & Independent Sub-Shop Guide (Main Site Only) -->
-      <section v-if="!shopSlug" id="agent-guide" class="doc-card">
-        <header class="doc-heading">
-          <span class="doc-icon-box"><Store :size="20" /></span>
-          <h2>一级代理与独立分店开通流程</h2>
-          <span class="doc-num tabular">05</span>
-        </header>
-
-        <div class="doc-body">
-          <ol class="flow-steps">
-            <li>
-              <b class="step-badge tabular">1</b>
-              <div class="step-main">
-                <strong>注册普通账号并提交一级代理申请（开通费 5 USDT）</strong>
-                <p>在 <RouterLink to="/login" style="color: var(--accent); font-weight: 600">登录/注册页</RouterLink> 注册一个用户账号，登录后进入 <RouterLink to="/agent" style="color: var(--accent); font-weight: 600">代理中心（/agent）</RouterLink> 填写推广渠道或采购说明提交申请，系统会自动生成一笔 <strong>5 USDT</strong> 的一级代理开通订单。</p>
-              </div>
-            </li>
-            <li>
-              <b class="step-badge tabular">2</b>
-              <div class="step-main">
-                <strong>链上支付 5 USDT 开通费，自动秒开「代理供货价」</strong>
-                <p>在开通订单页选择任一 USDT 网络（<code>TRC20</code> / <code>BEP20</code> / <code>Polygon</code> / <code>X Layer</code>）完成 <strong>5 USDT</strong> 支付，链上确认到账后账号身份<strong>自动秒级升级为一级代理</strong>（也可由管理员在后台「代理管理」手动核准）。此后代理登录主站选购任何商品，价格自动切换为专属「代理供货价」（如 Plus 代理价 ¥112 vs 零售价 ¥118）。</p>
-              </div>
-            </li>
-            <li>
-              <b class="step-badge tabular">3</b>
-              <div class="step-main">
-                <strong>免费申请开设独立品牌分店（/s/店铺标识）</strong>
-                <p>成为一级代理后，在 <RouterLink to="/agent/shop" style="color: var(--accent); font-weight: 600">分店工作台（/agent/shop）</RouterLink> 填写分店名称、专属路径（如 <code>/s/myshop</code>）、主题色与客服联系方式提交开店；管理员在后台「分店管理」点击<strong>核准营业</strong>即刻生效。</p>
-              </div>
-            </li>
-            <li>
-              <b class="step-badge tabular">4</b>
-              <div class="step-main">
-                <strong>免配支付接口，满 24 小时自动解冻、满 ¥50 申请提现</strong>
-                <p>代理无需申请任何收款商户号——客户访问 <code>https://www.bxkaishop.com/s/你的分店标识</code> 下单时直接共用总部支付宝与多链 USDT 收银台并自动发卡。订单交付完成无售后满 <strong>24 小时</strong>后，毛利差价（<code>分店零售价 - 代理供货价</code>）自动转入可提现余额；在分店工作台绑定您的 <strong>USDT 钱包地址或支付宝账号</strong>，满 <strong>¥50</strong> 即可发起提现。</p>
-                <div class="step-links">
-                  <RouterLink to="/agent" class="step-link-pill primary">
-                    前往代理与分店中心 <ArrowRight :size="12" />
-                  </RouterLink>
-                </div>
-              </div>
-            </li>
-          </ol>
-        </div>
-      </section>
     </div>
   </StoreLayout>
 </template>

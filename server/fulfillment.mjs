@@ -257,12 +257,61 @@ export function createFulfillment(db, { admall, catalogSync, budget = null, env 
     return db.prepare("SELECT value FROM operational_settings WHERE key='spending_paused'").get()?.value === 'true'
   }
 
-  async function submitOrderNow(orderId) {
+  function checkEpayRiskHold(orderId, ord) {
+    const pay = db.prepare('SELECT channel FROM payments WHERE order_id=?').get(orderId)
+    if (!pay || pay.channel !== 'alipay:epay') return null
+
+    const maxSingleCents = Math.round(Number(env.EPAY_AUTO_FULFILL_MAX_YUAN ?? 1500) * 100)
+    if (maxSingleCents > 0 && ord.amount > maxSingleCents) {
+      return `易支付单笔实付 ¥${(ord.amount / 100).toFixed(2)} 超过自动派单风控阈值 ¥${(maxSingleCents / 100).toFixed(2)}，请核实支付宝实际到账后人工点击派单`
+    }
+
+    const maxCount10m = Number(env.EPAY_AUTO_FULFILL_MAX_COUNT_10M ?? 5)
+    if (maxCount10m > 0) {
+      const since10m = new Date(now() - 10 * 60000).toISOString()
+      const recentByActor = db.prepare(`
+        SELECT COUNT(*) AS n FROM payments p
+        JOIN orders o ON o.id = p.order_id
+        WHERE p.channel = 'alipay:epay' AND p.created_at >= ? AND (o.user_id = ? OR LOWER(o.contact) = LOWER(?))
+      `).get(since10m, ord.user_id, ord.contact || '')
+      if (Number(recentByActor?.n || 0) >= maxCount10m) {
+        return `10 分钟内同账号/邮箱易支付连续下单 ${recentByActor.n} 笔，触发高频风控拦截，请核实支付宝实际到账后人工放行`
+      }
+    }
+
+    const maxWindowCents = Math.round(Number(env.EPAY_AUTO_FULFILL_WINDOW_YUAN ?? 3000) * 100)
+    if (maxWindowCents > 0) {
+      const since15m = new Date(now() - 15 * 60000).toISOString()
+      const recentTotal = db.prepare(`
+        SELECT COALESCE(SUM(amount), 0) AS total FROM payments
+        WHERE channel = 'alipay:epay' AND created_at >= ?
+      `).get(since15m)
+      if (Number(recentTotal?.total || 0) > maxWindowCents) {
+        return `15 分钟内全站易支付累计 ¥${(Number(recentTotal.total) / 100).toFixed(2)} 超过自动派单风控阈值 ¥${(maxWindowCents / 100).toFixed(2)}，已暂停自动派单待人工核验`
+      }
+    }
+    return null
+  }
+
+  async function submitOrderNow(orderId, { bypassRiskHold = false } = {}) {
     return runSerially(async () => {
       const row = db.prepare('SELECT * FROM supplier_orders WHERE order_id=?').get(orderId)
       const ord = db.prepare('SELECT * FROM orders WHERE id=?').get(orderId)
       if (!row || !ord || ord.payment !== 'paid' || row.terminal) return row
       if (deliveryHold(db, orderId)) return row
+
+      if (!bypassRiskHold && ['pending', 'failed', 'blocked'].includes(row.state)) {
+        const riskReason = checkEpayRiskHold(orderId, ord)
+        if (riskReason) {
+          db.prepare("UPDATE supplier_orders SET state='blocked',last_error=?,next_poll_at=?,updated_at=? WHERE order_id=?")
+            .run(riskReason, now() + 3600000, new Date(now()).toISOString(), orderId)
+          if (row.state !== 'blocked' || row.last_error !== riskReason) {
+            event?.(orderId, '触发易支付风控拦截，等待人工核实到账', riskReason)
+          }
+          raiseAlert(db, 'epay_risk:' + orderId, 'EPAY_RISK_HOLD', `${orderId}: ¥${(ord.amount / 100).toFixed(2)}`, now())
+          return db.prepare('SELECT * FROM supplier_orders WHERE order_id=?').get(orderId)
+        }
+      }
 
       // 1. Prefer local CDK pool FIRST (works for both self-hosted manual products and synced products even when upstream API is disabled).
       if (['pending', 'failed', 'blocked'].includes(row.state)) {

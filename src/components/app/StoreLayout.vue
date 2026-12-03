@@ -180,15 +180,6 @@ defineExpose({ openContact })
             <span class="pref-text">后台</span>
           </RouterLink>
 
-          <RouterLink
-            v-else-if="showTopAgentBtn"
-            :to="agentManagePath"
-            class="stayhere-pref-btn agent-top-btn"
-          >
-            <Store :size="14" :stroke-width="1.8" />
-            <span class="pref-text">分店上架</span>
-          </RouterLink>
-
           <div v-if="session.user && !session.user.guest" ref="menuWrap" class="account-wrap">
             <button
               type="button"
@@ -222,19 +213,6 @@ defineExpose({ openContact })
                 <span class="stayhere-pref-option-copy">
                   <strong>我的订单</strong>
                   <small>进度追踪、凭证与售后</small>
-                </span>
-              </RouterLink>
-
-              <RouterLink
-                v-if="!activeSlug || session.user.role !== 'customer'"
-                :to="session.user.role === 'agent' ? agentManagePath : '/agent'"
-                class="stayhere-pref-option"
-                role="menuitem"
-              >
-                <span class="stayhere-lang-pill">店</span>
-                <span class="stayhere-pref-option-copy">
-                  <strong>{{ session.user.role === 'agent' ? '代理与分店 · 商品上架' : session.user.role === 'admin' ? '代理与分店中心' : '申请一级代理' }}</strong>
-                  <small>{{ session.user.role === 'agent' ? '一键同步上架、改价与收益' : '解锁代理供货价与分店' }}</small>
                 </span>
               </RouterLink>
 
@@ -312,7 +290,6 @@ defineExpose({ openContact })
           <RouterLink :to="ordersPath">订单查询</RouterLink>
           <RouterLink :to="`${helpPath}#guide`">代充教程</RouterLink>
           <RouterLink :to="`${helpPath}#support`">售后与退款说明</RouterLink>
-          <RouterLink v-if="!activeSlug" to="/agent">代理合作</RouterLink>
           <RouterLink :to="termsPath">服务条款</RouterLink>
           <RouterLink :to="privacyPath">隐私政策</RouterLink>
         </div>
