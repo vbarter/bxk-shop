@@ -57,6 +57,7 @@ interface PricingResult {
 interface AdmallOverview {
   mode: string
   enabled: boolean
+  syncSwitchEnabled?: boolean
   canWrite: boolean
   spendingEnabled: boolean
   spendingPaused: boolean
@@ -651,6 +652,20 @@ async function togglePause() {
     await api<AdmallOverview>('/admin/operations/pause', { paused: nextPaused })
     await loadAll(true)
     toast.success(nextPaused ? '已暂停新订单自动派单' : '已恢复自动派单')
+  } catch (e) {
+    toast.error((e as Error).message)
+  } finally {
+    busy.value = false
+  }
+}
+
+async function toggleSyncSwitch(enabled: boolean) {
+  if (!admall.value || busy.value) return
+  busy.value = true
+  try {
+    await api<AdmallOverview>('/admin/operations/sync-toggle', { enabled })
+    await loadAll(true)
+    toast.success(enabled ? '已开启代理商品同步开关' : '已关闭代理商品同步开关（已停止拉取与自动派单，自营商品不受影响）')
   } catch (e) {
     toast.error((e as Error).message)
   } finally {
@@ -1560,17 +1575,39 @@ onUnmounted(() => {
             <div class="app-panel">
               <div class="panel-split-head">
                 <div>
+                  <h2 style="margin: 0 0 4px">代理商品同步开关（默认关闭）</h2>
+                  <p style="margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.6">
+                    关闭时，本站仅售卖你在「商品与定价」里自主发布的自营商品与本地卡密，不从外部供货网关拉取商品或派单；
+                    开启后（需服务器已配置供货网关密钥），可一键同步上游代理价商品并按「批量定价规则」自动加价上架，<strong>不会覆盖任何自营商品</strong>。
+                  </p>
+                </div>
+                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+                  <span class="app-badge" :class="admall?.syncSwitchEnabled ? 'positive' : 'warn'">
+                    {{ admall?.syncSwitchEnabled ? '同步开关已开启' : '同步开关已关闭' }}
+                  </span>
+                  <NSwitch
+                    :value="Boolean(admall?.syncSwitchEnabled)"
+                    :disabled="busy"
+                    @update:value="toggleSyncSwitch"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div class="app-panel">
+              <div class="panel-split-head">
+                <div>
                   <h2>上游供货网关连接状态</h2>
-                  <p class="tabular">网关地址：{{ admall?.baseUrl }} · 运行模式：<strong>{{ admall?.mode }}</strong> · 折算倍率：×{{ admall?.cnyMultiplier }}</p>
+                  <p class="tabular">网关地址：{{ admall?.baseUrl || '未配置' }} · 运行模式：<strong>{{ admall?.mode }}</strong> · 折算倍率：×{{ admall?.cnyMultiplier }}</p>
                 </div>
                 <div class="inline-btns">
-                  <button type="button" class="app-btn secondary sm" :disabled="busy || !admall?.enabled" @click="runAdmallAction('balance')">
+                  <button type="button" class="app-btn secondary sm" :disabled="busy || !admall?.enabled || !admall?.syncSwitchEnabled" @click="runAdmallAction('balance')">
                     <RefreshCw :size="13" />刷新余额
                   </button>
-                  <button type="button" class="app-btn secondary sm" :disabled="busy || !admall?.enabled" @click="runAdmallAction('offers')">
+                  <button type="button" class="app-btn secondary sm" :disabled="busy || !admall?.enabled || !admall?.syncSwitchEnabled" @click="runAdmallAction('offers')">
                     <Zap :size="13" />批量拉价校准
                   </button>
-                  <button type="button" class="app-btn sm" :disabled="busy || !admall?.enabled" @click="runAdmallAction('sync')">
+                  <button type="button" class="app-btn sm" :disabled="busy || !admall?.enabled || !admall?.syncSwitchEnabled" @click="runAdmallAction('sync')">
                     <CloudDownload :size="14" />全量同步分类与商品
                   </button>
                 </div>

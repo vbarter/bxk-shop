@@ -82,7 +82,29 @@ function defaultLogo(provider, upstreamImage = '') {
   return '/brands/creative-cloud.svg'
 }
 
-export function createCatalogSync(db, { admall, config, audit, now = Date.now } = {}) {
+export function createCatalogSync(db, { admall, config, env = {}, audit, now = Date.now } = {}) {
+  function isSyncSwitchEnabled() {
+    const row = db.prepare("SELECT value FROM operational_settings WHERE key='upstream_sync_enabled'").get()
+    if (row) return row.value === 'true'
+    if (env.UPSTREAM_SYNC_ENABLED === 'true') return true
+    if (env.UPSTREAM_SYNC_ENABLED === 'false') return false
+    return config.mode === 'mock'
+  }
+
+  function setSyncSwitchEnabled(user, enabled) {
+    const next = enabled === true
+    db.prepare("INSERT INTO operational_settings(key,value) VALUES ('upstream_sync_enabled',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")
+      .run(next ? 'true' : 'false')
+    audit?.(user, next ? 'operations.sync_enable' : 'operations.sync_disable', 'catalog', `enabled=${next}`)
+    return { syncSwitchEnabled: next }
+  }
+
+  function assertSyncSwitchEnabled() {
+    if (!isSyncSwitchEnabled()) {
+      fail(409, '代理商品同步开关当前为关闭状态，请先在「供货与同步」顶部开启开关后再操作')
+    }
+  }
+
   function setSyncState(key, value) {
     db.prepare('INSERT INTO admall_sync_state(key,value,updated_at) VALUES (?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at')
       .run(key, String(value), now())
@@ -372,6 +394,7 @@ export function createCatalogSync(db, { admall, config, audit, now = Date.now } 
   }
 
   async function refreshBalance() {
+    assertSyncSwitchEnabled()
     const data = await admall.getBalance()
     const moneyStr = String(data?.now_money ?? '0.00')
     setSyncState('last_balance', moneyStr)
@@ -386,6 +409,7 @@ export function createCatalogSync(db, { admall, config, audit, now = Date.now } 
   }
 
   async function syncAll({ actor = null } = {}) {
+    assertSyncSwitchEnabled()
     const startedSec = Math.floor(now() / 1000)
     try {
       const catList = []
@@ -496,7 +520,7 @@ export function createCatalogSync(db, { admall, config, audit, now = Date.now } 
   }
 
   async function syncChanges() {
-    if (!config.enabled) return { updated: 0 }
+    if (!config.enabled || !isSyncSwitchEnabled()) return { updated: 0 }
     const since = Number(getSyncState('changes_cursor', '0'))
     const startedSec = Math.floor(now() / 1000)
     const cateMap = getCategoryMap()
@@ -557,6 +581,7 @@ export function createCatalogSync(db, { admall, config, audit, now = Date.now } 
   }
 
   async function refreshOffers({ actor = null, productIds = null } = {}) {
+    assertSyncSwitchEnabled()
     const all = rawProducts().filter(p => p.upstreamProductId && p.source !== 'manual')
     const ids = productIds?.length ? productIds : all.map(p => p.upstreamProductId)
     if (!ids.length) return { refreshed: 0 }
@@ -687,6 +712,7 @@ export function createCatalogSync(db, { admall, config, audit, now = Date.now } 
     return {
       mode: config.mode,
       enabled: config.enabled,
+      syncSwitchEnabled: isSyncSwitchEnabled(),
       canWrite: config.canWrite,
       spendingEnabled: config.spendingEnabled,
       spendingPaused: db.prepare("SELECT value FROM operational_settings WHERE key='spending_paused'").get()?.value === 'true',
@@ -1337,6 +1363,8 @@ export function createCatalogSync(db, { admall, config, audit, now = Date.now } 
     getCategoryMap,
     exposeProduct,
     dealerToCnyCents,
+    isSyncSwitchEnabled,
+    setSyncSwitchEnabled,
     refreshBalance,
     syncAll,
     syncChanges,

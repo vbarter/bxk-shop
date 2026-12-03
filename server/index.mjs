@@ -182,7 +182,7 @@ export function createApi({
     ...(mailerOptions.smtpSend ? { smtpSend: mailerOptions.smtpSend } : {}),
     now: clock,
   })
-  const catalogSync = createCatalogSync(db, { admall, config: admallCfg, audit, now: clock })
+  const catalogSync = createCatalogSync(db, { admall, config: admallCfg, env: runtimeEnv, audit, now: clock })
   const ops = createOpsReports(db, { notifier, catalogSync, admallCfg, env: runtimeEnv, now: clock })
   const budget = createSupplierBudget(db, { mode: admallCfg.mode, env: runtimeEnv, now: clock })
   const fulfillment = createFulfillment(db, {
@@ -409,11 +409,12 @@ export function createApi({
   paymentTimer?.unref?.()
 
   let syncTickCounter = 0
-  if (worker && admallCfg.enabled && admallCfg.mode !== 'mock') {
+  if (worker && admallCfg.enabled && admallCfg.mode !== 'mock' && catalogSync.isSyncSwitchEnabled()) {
     catalogSync.refreshBalance().catch(() => {})
   }
   const supplierTimer = worker && admallCfg.enabled
     ? setInterval(() => {
+        if (!catalogSync.isSyncSwitchEnabled()) return
         fulfillment.pollDueOrders().catch(() => {})
         syncTickCounter++
         if (syncTickCounter % 30 === 0) {
@@ -1372,6 +1373,12 @@ export function createApi({
         db.prepare("INSERT INTO operational_settings(key,value) VALUES ('spending_paused',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")
           .run(paused ? 'true' : 'false')
         audit(user, paused ? 'operations.pause_spending' : 'operations.resume_spending', 'all')
+        return catalogSync.adminOverview()
+      }
+
+      if (path === '/api/admin/operations/sync-toggle' && method === 'POST') {
+        if (typeof b.enabled !== 'boolean') fail(400, '请指定代理商品同步开关状态')
+        catalogSync.setSyncSwitchEnabled(user, b.enabled)
         return catalogSync.adminOverview()
       }
 

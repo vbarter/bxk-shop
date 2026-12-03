@@ -2192,3 +2192,159 @@ test('24. Self-hosted manual product publishing, multi-SKU editing, CDK pool aut
     await ctx.close()
   }
 })
+
+test('25. Default-OFF upstream sync switch: blocks sync when OFF, preserves manual products and syncs cleanly when toggled ON', async () => {
+  // Start a lightweight HTTP mock supply gateway (simulating seller main site /openapi/dealer/*)
+  const gwAccessKey = 'DK_TEST_GATEWAY_AK'
+  const gwSecretKey = 'test_gateway_secret_key_0123456789abcdef01234567'
+  const gwServer = createServer((req, res) => {
+    const u = new URL(req.url, 'http://127.0.0.1')
+    res.setHeader('Content-Type', 'application/json; charset=utf-8')
+    const verified = verifyAdmallSignature({
+      accessKey: u.searchParams.get('access_key'),
+      secretKey: gwSecretKey,
+      expiration: u.searchParams.get('expiration'),
+      unique: u.searchParams.get('unique'),
+      signature: u.searchParams.get('signature'),
+      tzOffsetHours: 8,
+      nowSec: 1761800000,
+    })
+    if (!verified.ok || u.searchParams.get('access_key') !== gwAccessKey) {
+      res.end(JSON.stringify({ status: 40000, message: verified.reason || 'auth failed', data: null }))
+      return
+    }
+    if (u.pathname === '/openapi/dealer/account/now_money') {
+      res.end(JSON.stringify({ status: 200, message: 'ok', data: { now_money: '300.00' } }))
+      return
+    }
+    if (u.pathname === '/openapi/dealer/category/lst') {
+      res.end(JSON.stringify({
+        status: 200,
+        message: 'ok',
+        data: {
+          count: 1,
+          list: [{ cate_id: 201, cate_name: 'ChatGPT 会员代充', pid: 0, level: 0, pic: '', sort: 10, is_show: 1, need_buyer_info: 0, buyer_info_config: [], updated_at: 1761800000 }],
+        },
+      }))
+      return
+    }
+    if (u.pathname === '/openapi/dealer/product/lst' || u.pathname === '/openapi/dealer/product/detail/3001') {
+      const item = {
+        product_id: 3001,
+        mer_id: 1,
+        store_name: 'ChatGPT Plus 官方直充（代理供货）',
+        store_info: '自动供货测试商品',
+        type: 1,
+        image: '/brands/openai.svg',
+        cate_id: 201,
+        unit_name: '份',
+        spec_type: 1,
+        spec_version: 1,
+        offer_version: 1,
+        updated_at: 1761800000,
+        status: 'on_sale',
+        once_max_count: 5,
+        once_min_count: 1,
+        refund_switch: 1,
+        pay_limit: 1,
+        content: '付款后自动供货',
+        attr: [{ attr_name: '套餐', attr_values: ['Plus 1个月'] }],
+        sku: [{ value_id: 9301, sku_key: '套餐:Plus 1个月', unique: 'u3001', sku: 'Plus 1个月', image: '/brands/openai.svg', price: '145.00', ot_price: '145.00', dealer_price: '125.00', stock: 88 }],
+      }
+      if (u.pathname.endsWith('/3001')) {
+        res.end(JSON.stringify({ status: 200, message: 'ok', data: item }))
+      } else {
+        res.end(JSON.stringify({ status: 200, message: 'ok', data: { count: 1, list: [item] } }))
+      }
+      return
+    }
+    if (u.pathname === '/openapi/dealer/product/offer') {
+      res.end(JSON.stringify({
+        status: 200,
+        message: 'ok',
+        data: {
+          list: [{
+            product_id: 3001,
+            status: 'on_sale',
+            spec_version: 1,
+            offer_version: 1,
+            updated_at: 1761800000,
+            once_max_count: 5,
+            once_min_count: 1,
+            refund_switch: 1,
+            pay_limit: 1,
+            sku: [{ value_id: 9301, sku_key: '套餐:Plus 1个月', unique: 'u3001', dealer_price: '125.00', stock: 88 }],
+          }],
+        },
+      }))
+      return
+    }
+    res.statusCode = 404
+    res.end(JSON.stringify({ status: 404, message: 'not found', data: null }))
+  })
+  await new Promise(r => gwServer.listen(0, '127.0.0.1', r))
+  const gwUrl = `http://127.0.0.1:${gwServer.address().port}`
+
+  const ctx = await startTestServer({
+    env: {
+      ADMALL_MODE: 'readonly',
+      ADMALL_BASE_URL: gwUrl,
+      ADMALL_ACCESS_KEY: gwAccessKey,
+      ADMALL_SECRET_KEY: gwSecretKey,
+      ADMALL_SIGN_TZ_OFFSET: '8',
+      ADMALL_CNY_MULTIPLIER: '1',
+      ADMALL_SPENDING_ENABLED: 'false',
+    },
+  })
+  try {
+    await ctx.verifiedPost('/dev/session', { role: 'admin' })
+
+    // 1. Sync switch defaults to OFF in non-mock modes
+    const initAdm = (await ctx.rawCall('/admin/admall')).data
+    assert.equal(initAdm.syncSwitchEnabled, false, 'Upstream sync switch must default to OFF')
+
+    // 2. Create a self-published manual product first
+    const manual = await ctx.verifiedPost('/admin/products', {
+      name: '巴小卡自营 Claude Pro',
+      category: 'AI 成品账号',
+      provider: 'Anthropic',
+      logo: '/brands/claude.svg',
+      fulfillmentMode: 'manual',
+      active: true,
+      listingOnly: false,
+      packages: [{ name: '独享月卡', dealerPriceCents: 15000, price: 21000, agentPrice: 18000, stock: 10 }],
+    })
+    assert.equal(manual.status, 200)
+
+    // 3. Sync / offers / balance are all blocked with 409 while switch is OFF
+    assert.equal((await ctx.verifiedPost('/admin/admall/sync', {})).status, 409)
+    assert.equal((await ctx.verifiedPost('/admin/admall/offers', {})).status, 409)
+    assert.equal((await ctx.verifiedPost('/admin/admall/balance', {})).status, 409)
+
+    // 4. Toggle switch ON -> sync pulls agent-priced product without touching manual product
+    const onRes = await ctx.verifiedPost('/admin/operations/sync-toggle', { enabled: true })
+    assert.equal(onRes.status, 200)
+    assert.equal(onRes.data.syncSwitchEnabled, true)
+
+    const syncRes = await ctx.verifiedPost('/admin/admall/sync', {})
+    assert.equal(syncRes.status, 200)
+    assert.equal(syncRes.data.products, 1)
+
+    const allProds = (await ctx.rawCall('/admin/products')).data
+    const synced = allProds.find(p => p.upstreamProductId === 3001)
+    const manualAfter = allProds.find(p => p.id === manual.data.id)
+    assert.ok(synced, 'Synced product from gateway should exist')
+    assert.equal(synced.packages[0].dealerPriceCents, 12500, 'Upstream agent price (125.00 CNY) stored accurately as cost')
+    assert.ok(manualAfter, 'Manual self-published product must remain intact after sync')
+    assert.equal(manualAfter.packages[0].price, 21000)
+
+    // 5. Toggle switch back OFF -> blocked again
+    const offRes = await ctx.verifiedPost('/admin/operations/sync-toggle', { enabled: false })
+    assert.equal(offRes.status, 200)
+    assert.equal(offRes.data.syncSwitchEnabled, false)
+    assert.equal((await ctx.verifiedPost('/admin/admall/sync', {})).status, 409)
+  } finally {
+    await ctx.close()
+    await new Promise(r => gwServer.close(r))
+  }
+})

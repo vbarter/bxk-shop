@@ -307,7 +307,7 @@ export function createFulfillment(db, { admall, catalogSync, budget = null, env 
         return row
       }
 
-      if (isSpendingPaused() || !admall.config.canWrite) return row
+      if (isSpendingPaused() || !admall.config.canWrite || !catalogSync?.isSyncSwitchEnabled?.()) return row
 
       // 1.5 If previous attempt had an uncertain network outcome, query order/status FIRST to prevent double-spend.
       if (row.state === 'unknown_create') {
@@ -416,7 +416,7 @@ export function createFulfillment(db, { admall, catalogSync, budget = null, env 
   }
 
   async function pollDueOrders({ forceOrderId = null } = {}) {
-    if (!admall.config.enabled) return
+    if (!admall.config.enabled || !catalogSync?.isSyncSwitchEnabled?.()) return
     const rows = forceOrderId
       ? db.prepare('SELECT * FROM supplier_orders WHERE order_id=?').all(forceOrderId)
       : db.prepare(`

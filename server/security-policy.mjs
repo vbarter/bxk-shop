@@ -58,6 +58,7 @@ const rules = [
   [/^\/admin\/notify\/report$/, 'notify_report', '推送今日经营快报', 'admin', 5, false],
   [/^\/admin\/agents\/[^/]+$/, 'agent_review', '调整代理权限', 'admin', 15, true],
   [/^\/admin\/operations\/pause$/, 'pause_spending', '调整供货自动发单开关', 'admin', 10, true],
+  [/^\/admin\/operations\/sync-toggle$/, 'sync_toggle', '切换代理商品同步开关', 'admin', 15, true],
 ]
 
 const routineActions = new Set([
