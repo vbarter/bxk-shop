@@ -82,7 +82,7 @@ function defaultLogo(provider, upstreamImage = '') {
   return '/brands/creative-cloud.svg'
 }
 
-export function createCatalogSync(db, { admall, config, env = {}, audit, now = Date.now } = {}) {
+export function createCatalogSync(db, { admall, config, env = {}, agentProgramEnabled = true, audit, now = Date.now } = {}) {
   function isSyncSwitchEnabled() {
     const row = db.prepare("SELECT value FROM operational_settings WHERE key='upstream_sync_enabled'").get()
     if (row) return row.value === 'true'
@@ -291,7 +291,7 @@ export function createCatalogSync(db, { admall, config, env = {}, audit, now = D
     for (const p of rawProducts()) {
       if (!p.active) continue
       for (const k of p.packages || []) {
-        if ((k.price != null && k.price < k.dealerPriceCents) || (k.agentPrice != null && k.agentPrice < k.dealerPriceCents)) {
+        if ((k.price != null && k.price < k.dealerPriceCents) || (agentProgramEnabled && k.agentPrice != null && k.agentPrice < k.dealerPriceCents)) {
           inverted.push(`${p.name}(${k.name})`)
         }
       }
@@ -626,7 +626,7 @@ export function createCatalogSync(db, { admall, config, env = {}, audit, now = D
 
   function exposeProduct(p, user = null) {
     const cate = getCategoryMap().get(p.cateId)
-    const isAgent = user?.role === 'agent' && user?.agent_status === 'approved'
+    const isAgent = agentProgramEnabled && user?.role === 'agent' && user?.agent_status === 'approved'
     const upstreamLive = p.upstreamStatus === 'on_sale'
     const isManualCdk = p.source === 'manual' && p.fulfillmentMode === 'cdk'
     const needBuyerInfo = p.source === 'manual'
@@ -634,7 +634,7 @@ export function createCatalogSync(db, { admall, config, env = {}, audit, now = D
       : !!cate?.needBuyerInfo
     const buyerInfoConfig = p.source === 'manual' ? (p.buyerInfoConfig || []) : (cate?.buyerInfoConfig || [])
     const packages = (p.packages || []).map(k => {
-      const inverted = (k.price != null && k.price < k.dealerPriceCents) || (k.agentPrice != null && k.agentPrice < k.dealerPriceCents)
+      const inverted = (k.price != null && k.price < k.dealerPriceCents) || (agentProgramEnabled && k.agentPrice != null && k.agentPrice < k.dealerPriceCents)
       const effectivePrice = isAgent ? k.agentPrice : k.price
       const rawStock = isManualCdk ? (k.cdkPoolAvailable ?? 0) : k.stock
       const exposedStock = upstreamLive ? rawStock : 0
@@ -708,7 +708,7 @@ export function createCatalogSync(db, { admall, config, env = {}, audit, now = D
     let invertedCount = 0
     for (const p of prods) {
       for (const k of p.packages || []) {
-        if ((k.price != null && k.price < k.dealerPriceCents) || (k.agentPrice != null && k.agentPrice < k.dealerPriceCents)) invertedCount++
+        if ((k.price != null && k.price < k.dealerPriceCents) || (agentProgramEnabled && k.agentPrice != null && k.agentPrice < k.dealerPriceCents)) invertedCount++
       }
     }
     return {
@@ -811,7 +811,7 @@ export function createCatalogSync(db, { admall, config, env = {}, audit, now = D
         fail(400, `${name} 的成本价须为不小于 0 的人民币分`)
       }
       const price = u.price === null || u.price === undefined || u.price === '' ? null : Number(u.price)
-      const agentPrice = u.agentPrice === null || u.agentPrice === undefined || u.agentPrice === '' ? null : Number(u.agentPrice)
+      const agentPrice = !agentProgramEnabled || u.agentPrice === null || u.agentPrice === undefined || u.agentPrice === '' ? null : Number(u.agentPrice)
       for (const [val, label] of [[price, '零售价'], [agentPrice, '代理供货价']]) {
         if (val !== null && (!Number.isSafeInteger(val) || val < 1 || val > 100000000)) {
           fail(400, `${name} 的${label}须为有效人民币分，或留空待定`)
@@ -1018,15 +1018,16 @@ export function createCatalogSync(db, { admall, config, env = {}, audit, now = D
         for (const k of p.packages) {
           const u = body.packages.find(x => x.id === k.id)
           if (!u) fail(400, '缺少规格项配置')
-          for (const [val, label] of [[u.price, '零售价'], [u.agentPrice, '代理供货价']]) {
+          const nextAgentPrice = agentProgramEnabled ? (u.agentPrice ?? null) : null
+          for (const [val, label] of [[u.price, '零售价'], [nextAgentPrice, '代理供货价']]) {
             if (val !== null && (!Number.isSafeInteger(val) || val < 1 || val > 100000000)) fail(400, `${label}须为有效人民币分，或留空待定`)
             if (val !== null && val < k.dealerPriceCents) fail(400, `${k.name} 的${label}不能低于上游经销成本 ¥${(k.dealerPriceCents / 100).toFixed(2)}`)
           }
-          if (u.price !== null && u.agentPrice !== null && u.agentPrice > u.price) {
+          if (u.price !== null && nextAgentPrice !== null && nextAgentPrice > u.price) {
             fail(400, `${k.name} 的代理供货价不能高于零售价`)
           }
           k.price = u.price
-          k.agentPrice = u.agentPrice
+          k.agentPrice = nextAgentPrice
           if (typeof u.duration === 'string' && u.duration.trim()) k.duration = u.duration.trim().slice(0, 120)
           if (typeof u.region === 'string' && u.region.trim()) k.region = u.region.trim().slice(0, 120)
           if (u.externalShopUrl !== undefined) {
@@ -1302,7 +1303,11 @@ export function createCatalogSync(db, { admall, config, env = {}, audit, now = D
             if (k.price != null && k.price < cost) nextPrice = target.retail
             if (k.agentPrice != null && k.agentPrice < cost) nextAgent = Math.min(target.agent, nextPrice ?? target.agent)
           }
-          if (nextPrice != null && nextAgent != null && nextAgent > nextPrice) nextAgent = nextPrice
+          if (!agentProgramEnabled) {
+            nextAgent = null
+          } else if (nextPrice != null && nextAgent != null && nextAgent > nextPrice) {
+            nextAgent = nextPrice
+          }
           if (nextPrice === k.price && nextAgent === k.agentPrice) continue
           changes.push({
             productId: p.id,

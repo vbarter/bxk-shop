@@ -709,7 +709,7 @@ function buildNewProductTemplate(preset: 'chatgpt' | 'claude' | 'gemini' | 'grok
       fulfillmentMode: 'cdk',
       description: '下单付款后立即发放专属兑换卡密与操作说明，全程无需提供账号密码，安全稳定。',
       packages: [
-        { id: '', skuKey: '', name: 'Plus 月度会员', dealerPriceCents: 11000, price: 14800, agentPrice: 12500, stock: 50, duration: '1 个月', region: '全球通用', externalShopUrl: '', externalShopPrice: null },
+        { id: '', skuKey: '', name: 'Plus 月度会员', dealerPriceCents: 11000, price: 14800, agentPrice: null, stock: 50, duration: '1 个月', region: '全球通用', externalShopUrl: '', externalShopPrice: null },
       ],
     },
     claude: {
@@ -725,7 +725,7 @@ function buildNewProductTemplate(preset: 'chatgpt' | 'claude' | 'gemini' | 'grok
       ],
       description: '支持个人 Claude 账号升级 Pro / Max，下单填写账号邮箱，付款后专人极速代充。',
       packages: [
-        { id: '', skuKey: '', name: 'Claude Pro 月度', dealerPriceCents: 12500, price: 16500, agentPrice: 14000, stock: 50, duration: '1 个月', region: '全球通用', externalShopUrl: '', externalShopPrice: null },
+        { id: '', skuKey: '', name: 'Claude Pro 月度', dealerPriceCents: 12500, price: 16500, agentPrice: null, stock: 50, duration: '1 个月', region: '全球通用', externalShopUrl: '', externalShopPrice: null },
       ],
     },
     gemini: {
@@ -741,7 +741,7 @@ function buildNewProductTemplate(preset: 'chatgpt' | 'claude' | 'gemini' | 'grok
       ],
       description: '官方正规升级通道，支持个人 Google 账号直接开通。',
       packages: [
-        { id: '', skuKey: '', name: 'Gemini Pro 月度', dealerPriceCents: 11000, price: 14800, agentPrice: 12500, stock: 50, duration: '1 个月', region: '全球通用', externalShopUrl: '', externalShopPrice: null },
+        { id: '', skuKey: '', name: 'Gemini Pro 月度', dealerPriceCents: 11000, price: 14800, agentPrice: null, stock: 50, duration: '1 个月', region: '全球通用', externalShopUrl: '', externalShopPrice: null },
       ],
     },
     grok: {
@@ -753,7 +753,7 @@ function buildNewProductTemplate(preset: 'chatgpt' | 'claude' | 'gemini' | 'grok
       fulfillmentMode: 'manual',
       description: '官方正规渠道代充开通，稳定防掉。',
       packages: [
-        { id: '', skuKey: '', name: 'SuperGrok 月度', dealerPriceCents: 18000, price: 22800, agentPrice: 19800, stock: 30, duration: '1 个月', region: '全球通用', externalShopUrl: '', externalShopPrice: null },
+        { id: '', skuKey: '', name: 'SuperGrok 月度', dealerPriceCents: 18000, price: 22800, agentPrice: null, stock: 30, duration: '1 个月', region: '全球通用', externalShopUrl: '', externalShopPrice: null },
       ],
     },
     blank: {
@@ -765,7 +765,7 @@ function buildNewProductTemplate(preset: 'chatgpt' | 'claude' | 'gemini' | 'grok
       fulfillmentMode: 'manual',
       description: '',
       packages: [
-        { id: '', skuKey: '', name: '标准月度套餐', dealerPriceCents: 0, price: 9900, agentPrice: 8000, stock: 50, duration: '1 个月', region: '全球通用', externalShopUrl: '', externalShopPrice: null },
+        { id: '', skuKey: '', name: '标准月度套餐', dealerPriceCents: 0, price: 9900, agentPrice: null, stock: 50, duration: '1 个月', region: '全球通用', externalShopUrl: '', externalShopPrice: null },
       ],
     },
   }
@@ -827,7 +827,7 @@ function addManualSku() {
     name: `规格 ${idx}`,
     dealerPriceCents: 0,
     price: 9900,
-    agentPrice: 8000,
+    agentPrice: null,
     stock: 50,
     duration: '1 个月',
     region: '全球通用',
@@ -887,7 +887,11 @@ async function saveProduct() {
   try {
     const isCreate = prodDrawerMode.value === 'create'
     const endpoint = isCreate ? '/admin/products' : `/admin/products/${editingProd.value.id}`
-    const saved = await api<Product>(endpoint, editingProd.value as unknown as Record<string, unknown>)
+    const payload = {
+      ...editingProd.value,
+      packages: (editingProd.value.packages || []).map(k => ({ ...k, agentPrice: null })),
+    }
+    const saved = await api<Product>(endpoint, payload as unknown as Record<string, unknown>)
     prodDrawer.value = false
     await Promise.all([loadAll(true), refreshSession().catch(() => {})])
     toast.success(

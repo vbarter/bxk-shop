@@ -182,7 +182,8 @@ export function createApi({
     ...(mailerOptions.smtpSend ? { smtpSend: mailerOptions.smtpSend } : {}),
     now: clock,
   })
-  const catalogSync = createCatalogSync(db, { admall, config: admallCfg, env: runtimeEnv, audit, now: clock })
+  const agentProgramEnabled = runtimeEnv.APP_AGENT_PROGRAM_ENABLED === 'true' || testMode
+  const catalogSync = createCatalogSync(db, { admall, config: admallCfg, env: runtimeEnv, agentProgramEnabled, audit, now: clock })
   const ops = createOpsReports(db, { notifier, catalogSync, admallCfg, env: runtimeEnv, now: clock })
   const budget = createSupplierBudget(db, { mode: admallCfg.mode, env: runtimeEnv, now: clock })
   const fulfillment = createFulfillment(db, {
@@ -585,13 +586,13 @@ export function createApi({
         ? Number(pack.cdkPoolAvailable ?? 0)
         : Number(pack.stock ?? 0)
       if (effectiveStock < quantity) fail(409, `当前规格库存仅剩 ${effectiveStock} ${rawProd.unitName || '份'}`)
-      const inverted = (pack.price != null && pack.price < pack.dealerPriceCents) || (pack.agentPrice != null && pack.agentPrice < pack.dealerPriceCents)
+      const inverted = (pack.price != null && pack.price < pack.dealerPriceCents) || (agentProgramEnabled && pack.agentPrice != null && pack.agentPrice < pack.dealerPriceCents)
       if (inverted) fail(409, '该规格供货价格正在校准，暂时停止下单')
 
-      const shopQuote = shopSlug ? shops.quote(shopSlug, packageId) : null
+      const shopQuote = agentProgramEnabled && shopSlug ? shops.quote(shopSlug, packageId) : null
       const unitPrice = shopQuote
         ? shopQuote.retail
-        : user.role === 'agent' && user.agent_status === 'approved'
+        : agentProgramEnabled && user.role === 'agent' && user.agent_status === 'approved'
           ? pack.agentPrice
           : pack.price
 
